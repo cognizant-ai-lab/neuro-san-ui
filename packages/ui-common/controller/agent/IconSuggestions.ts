@@ -1,33 +1,12 @@
+import {postJsonRequest} from "./common/JsonRequest"
+import AGENT_ICON_SUGGESTER_NETWORK from "./networks/agent_icon_suggester.json"
+import NETWORK_ICON_SUGGESTER_NETWORK from "./networks/network_icon_suggester.json"
+import {queryNeuroSanInBrowser} from "./NeuroSanBrowser/Query"
 import {AgentInfo, ConnectivityResponse} from "../../generated/neuro-san/NeuroSanClient"
 import {useIconSuggestionsStore} from "../../state/IconSuggestions"
+import {getApiKey, useSettingsStore} from "../../state/Settings"
 import {AgentIconSuggestions} from "../Types/AgentIconSuggestions"
 import {NetworkIconSuggestions} from "../Types/NetworkIconSuggestions"
-
-/**
- * Utility function to send POST requests with JSON body and handle errors.
- * Used for getting LLM suggestions for icons and branding colors.
- * @template T The expected response type from the server.
- * @param endpoint The API endpoint to send the request to.
- * @param body The request body to send, which will be stringified to JSON.
- * @returns The response from the server parsed as JSON.
- * @throws An error if the request fails or the response is not ok.
- */
-export const postJsonRequest = async <T>(endpoint: string, body: Record<string, unknown>): Promise<T> => {
-    const response = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-    })
-
-    const jsonResponse = await response.json()
-    if (!response.ok || jsonResponse?.error) {
-        throw new Error(jsonResponse?.error || response?.statusText)
-    }
-
-    return jsonResponse
-}
 
 // The two types of suggestions we can get from the LLM
 type Suggestions = AgentIconSuggestions | NetworkIconSuggestions
@@ -78,6 +57,10 @@ const getSuggestions = async (
     return fetched
 }
 
+// Names the icon suggester networks run under in the in-browser neuro-san package
+const AGENT_ICON_SUGGESTER_NAME = "agent_icon_suggester"
+const NETWORK_ICON_SUGGESTER_NAME = "network_icon_suggester"
+
 /**
  * Get LLM suggestions for network icons.
  *
@@ -86,12 +69,24 @@ const getSuggestions = async (
  * @param networks The list of networks to get icon suggestions for.
  * @returns A promise that resolves to a record mapping network names to suggested MUI icon names.
  */
-export const getNetworkIconSuggestions = async (networks: readonly AgentInfo[]): Promise<NetworkIconSuggestions> =>
-    getSuggestions(
+export const getNetworkIconSuggestions = async (networks: readonly AgentInfo[]): Promise<NetworkIconSuggestions> => {
+    const openAiApiKey = getApiKey(useSettingsStore.getState().settings.apiKeys, "OpenAI")
+
+    return getSuggestions(
         networks.map((network) => network.agent_name),
         "networkIconSuggestions",
-        () => postJsonRequest<NetworkIconSuggestions>("/api/networkIconSuggestions", {networks})
+        () =>
+            openAiApiKey
+                ? queryNeuroSanInBrowser<NetworkIconSuggestions>(
+                      NETWORK_ICON_SUGGESTER_NETWORK,
+                      NETWORK_ICON_SUGGESTER_NAME,
+                      {networks},
+                      openAiApiKey
+                  )
+                : postJsonRequest<NetworkIconSuggestions>("/api/networkIconSuggestions", {networks})
     )
+}
+
 /**
  * Get LLM suggestions for agent icons based on their descriptions from Neuro-san.
  *
@@ -104,13 +99,23 @@ export const getNetworkIconSuggestions = async (networks: readonly AgentInfo[]):
  * tools, and connections.
  * @return A promise that resolves to a record mapping agent names to suggested MUI icon names.
  */
-export const getAgentIconSuggestions = async (connectivity: ConnectivityResponse): Promise<AgentIconSuggestions> =>
-    getSuggestions(
+export const getAgentIconSuggestions = async (connectivity: ConnectivityResponse): Promise<AgentIconSuggestions> => {
+    const openAiApiKey = getApiKey(useSettingsStore.getState().settings.apiKeys, "OpenAI")
+
+    return getSuggestions(
         connectivity.connectivity_info.map((agent) => agent.origin),
         "agentIconSuggestions",
         () =>
-            postJsonRequest<AgentIconSuggestions>("/api/agentIconSuggestions", {
-                connectivity_info: connectivity.connectivity_info,
-                metadata: connectivity.metadata,
-            })
+            openAiApiKey
+                ? queryNeuroSanInBrowser<AgentIconSuggestions>(
+                      AGENT_ICON_SUGGESTER_NETWORK,
+                      AGENT_ICON_SUGGESTER_NAME,
+                      {connectivity_info: connectivity.connectivity_info, metadata: connectivity.metadata},
+                      openAiApiKey
+                  )
+                : postJsonRequest<AgentIconSuggestions>("/api/agentIconSuggestions", {
+                      connectivity_info: connectivity.connectivity_info,
+                      metadata: connectivity.metadata,
+                  })
     )
+}
