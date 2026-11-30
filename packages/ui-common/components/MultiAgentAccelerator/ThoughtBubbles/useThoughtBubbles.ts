@@ -207,18 +207,23 @@ const measureLines = (
         bubbleY = BUBBLE_STACK_OFFSET_TOP + bubbleIndex * BUBBLE_HEIGHT_PLUS_SPACING + BUBBLE_HEIGHT / 2
     }
 
+    // Agents with no node on the graph (e.g. not in the displayed network) get no line
     return [...conversation.agents]
         .filter((agentId) => activeAgentIds.has(agentId))
-        .map((agentId) => {
+        .flatMap((agentId) => {
             const agentElement = document.querySelector(`[data-id="${CSS.escape(agentId)}"].react-flow__node`)
-            const agentRect = agentElement?.getBoundingClientRect()
-            return {
-                key: `${bubbleId}-${agentId}`,
-                x1: bubbleX,
-                y1: bubbleY,
-                x2: agentRect ? Math.round(agentRect.left + agentRect.width / 2) : 0,
-                y2: agentRect ? Math.round(agentRect.top + agentRect.height / 2) : 0,
-            }
+            if (!agentElement) return []
+
+            const agentRect = agentElement.getBoundingClientRect()
+            return [
+                {
+                    key: `${bubbleId}-${agentId}`,
+                    x1: bubbleX,
+                    y1: bubbleY,
+                    x2: Math.round(agentRect.left + agentRect.width / 2),
+                    y2: Math.round(agentRect.top + agentRect.height / 2),
+                },
+            ]
         })
 }
 

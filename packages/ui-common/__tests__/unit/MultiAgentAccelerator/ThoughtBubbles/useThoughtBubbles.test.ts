@@ -511,15 +511,22 @@ describe("useThoughtBubbles", () => {
 
         it("Should draw a line from the bubble to each of its agents", () => {
             addAgentNode(AGENT_1, 100, 200)
+            addAgentNode(AGENT_2, 300, 400)
             const {result} = renderThoughtBubbles({conversations: [makeConversation("c1", "Hi", [AGENT_1, AGENT_2])]})
 
             const bubbleX = window.innerWidth - 20 - 260
             const bubbleY = 70 + 78 / 2
             expect(result.current.bubbles[0].lines).toEqual([
                 {key: "thought-bubble-c1-agent1", x1: bubbleX, y1: bubbleY, x2: 120, y2: 210},
-                // Agent not in the DOM
-                {key: "thought-bubble-c1-agent2", x1: bubbleX, y1: bubbleY, x2: 0, y2: 0},
+                {key: "thought-bubble-c1-agent2", x1: bubbleX, y1: bubbleY, x2: 320, y2: 410},
             ])
+        })
+
+        it("Should draw no line to an agent that has no node on the graph", () => {
+            addAgentNode(AGENT_1, 100, 200)
+            const {result} = renderThoughtBubbles({conversations: [makeConversation("c1", "Hi", [AGENT_1, AGENT_2])]})
+
+            expect(result.current.bubbles[0].lines.map(({key}) => key)).toEqual(["thought-bubble-c1-agent1"])
         })
 
         it("Should draw no lines for HUMAN messages", () => {
@@ -531,6 +538,8 @@ describe("useThoughtBubbles", () => {
         })
 
         it("Should only draw lines to agents in a current conversation", () => {
+            addAgentNode(AGENT_1, 100, 200)
+            addAgentNode(AGENT_2, 300, 400)
             const bubbleConversation = makeConversation("c1", "Hi", [AGENT_1, AGENT_2])
             const {result, rerender} = renderThoughtBubbles({conversations: [bubbleConversation]})
 
@@ -540,6 +549,8 @@ describe("useThoughtBubbles", () => {
         })
 
         it("Should hold back a bubble's lines until its entrance delay has passed", () => {
+            addAgentNode(AGENT_1, 100, 200)
+            addAgentNode(AGENT_2, 300, 400)
             const {result} = renderThoughtBubbles({
                 conversations: [makeConversation("c1", "First"), makeConversation("c2", "Second")],
             })

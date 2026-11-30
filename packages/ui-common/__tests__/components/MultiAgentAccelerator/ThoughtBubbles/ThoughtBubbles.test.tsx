@@ -316,6 +316,9 @@ describe("ThoughtBubbles", () => {
         })
 
         it("Should stop drawing lines to agents no longer in a conversation", () => {
+            addAgentNode(AGENT_1)
+            addAgentNode(AGENT_2)
+            addAgentNode(AGENT_3)
             const {container, rerenderBubbles} = renderBubbles({
                 conversations: [makeConversation("c1", "First", [AGENT_1, AGENT_2])],
             })
@@ -333,6 +336,9 @@ describe("ThoughtBubbles", () => {
 
         it("Should draw lines for later bubbles after their entrance delay", async () => {
             vi.useFakeTimers()
+            addAgentNode(AGENT_1)
+            addAgentNode(AGENT_2)
+            addAgentNode(AGENT_3)
             const {container} = renderBubbles({
                 conversations: [
                     makeConversation("c1", "First", [AGENT_1, AGENT_2]),
@@ -349,8 +355,11 @@ describe("ThoughtBubbles", () => {
 
         it("Should start lines at an estimated bubble position until the bubble is laid out", async () => {
             vi.useFakeTimers()
+            addAgentNode(AGENT_1)
+            addAgentNode(AGENT_2)
             const {container} = renderBubbles({conversations: [makeConversation("c1", "First")]})
             const lines = getLines(container)
+            expect(lines).toHaveLength(2)
 
             // The bubble is not laid out yet when its lines are first drawn
             lines.forEach((line) => {
@@ -406,6 +415,7 @@ describe("ThoughtBubbles", () => {
         it("Should log, not throw, when updating the lines fails", async () => {
             vi.useFakeTimers()
             addAgentNode(AGENT_1)
+            addAgentNode(AGENT_2)
             const {container} = renderBubbles({
                 conversations: [makeConversation("c1", "Error message")],
                 isStreaming: true,
