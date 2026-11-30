@@ -22,14 +22,11 @@ import {
     NODE_WIDTH,
 } from "../../../../components/MultiAgentAccelerator/AgentFlow/AgentNode"
 import {
-    addThoughtBubbleEdge,
     layoutLinear,
     LayoutOptions,
     layoutRadial,
-    MAX_GLOBAL_THOUGHT_BUBBLES,
 } from "../../../../components/MultiAgentAccelerator/AgentFlow/GraphLayouts"
 import {DEFAULT_FRONTMAN_X_POS, DEFAULT_FRONTMAN_Y_POS} from "../../../../components/MultiAgentAccelerator/const"
-import {ThoughtBubbleEdgeShape} from "../../../../components/MultiAgentAccelerator/ThoughtBubbles/ThoughtBubbleEdge"
 import {ChatMessageType, ConnectivityInfo} from "../../../../generated/neuro-san/NeuroSanClient"
 
 const defaultLayoutParams: LayoutOptions = {
@@ -40,7 +37,6 @@ const defaultLayoutParams: LayoutOptions = {
     isAgentNetworkDesignerMode: false,
     isAwaitingLlm: false,
     isTemporaryNetwork: false,
-    thoughtBubbleEdges: new Map(),
     useNativeNames: false,
 }
 
@@ -482,176 +478,5 @@ describe("GraphLayouts", () => {
 
         expect(nodes.length).toEqual(expectedNodes)
         expect(edges.length).toEqual(expectedEdges)
-    })
-
-    describe("Thought Bubble Edge Management", () => {
-        const mockEdge: ThoughtBubbleEdgeShape = {
-            id: "edge1",
-            source: "node1",
-            target: "node2",
-            type: "thoughtBubbleEdge",
-            data: {text: "Test message"},
-        }
-
-        const mockEdge2: ThoughtBubbleEdgeShape = {
-            id: "edge2",
-            source: "node3",
-            target: "node4",
-            type: "thoughtBubbleEdge",
-            data: {text: "Test message"},
-        }
-
-        let thoughtBubbleEdgesMap: Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>
-
-        beforeEach(() => {
-            thoughtBubbleEdgesMap = new Map()
-        })
-
-        it("Should add and retrieve global thought bubble edges", () => {
-            addThoughtBubbleEdge(thoughtBubbleEdgesMap, "conv1", mockEdge)
-
-            const {edges} = layoutRadial({
-                ...defaultLayoutParams,
-                agentsInNetwork: threeAgentNetwork,
-                isAgentNetworkDesignerMode: true,
-                thoughtBubbleEdges: thoughtBubbleEdgesMap,
-            })
-            const thoughtBubbleEdges = edges.filter((e) => e.type === "thoughtBubbleEdge")
-
-            expect(thoughtBubbleEdges).toHaveLength(1)
-            expect(thoughtBubbleEdges[0]).toEqual(
-                expect.objectContaining({
-                    id: "edge1",
-                    source: "node1",
-                    target: "node2",
-                })
-            )
-        })
-
-        it("Should enforce max thought bubble limit", () => {
-            // Add more than MAX_GLOBAL_THOUGHT_BUBBLES (5) edges
-            for (let i = 0; i < MAX_GLOBAL_THOUGHT_BUBBLES + 2; i += 1) {
-                const mockEdgeMultiple: ThoughtBubbleEdgeShape = {
-                    id: `edge${i}`,
-                    source: "node1",
-                    target: "node2",
-                    type: "thoughtBubbleEdge",
-                    data: {text: `Unique message ${i}`},
-                }
-                addThoughtBubbleEdge(thoughtBubbleEdgesMap, `conv${i}`, mockEdgeMultiple)
-            }
-
-            const {edges} = layoutRadial({
-                ...defaultLayoutParams,
-                agentsInNetwork: threeAgentNetwork,
-                isAwaitingLlm: true,
-                thoughtBubbleEdges: thoughtBubbleEdgesMap,
-            })
-            const thoughtBubbleEdges = edges.filter((e) => e.type === "thoughtBubbleEdge")
-
-            expect(thoughtBubbleEdges).toHaveLength(5)
-        })
-
-        it("Should clear all thought bubble edges", () => {
-            addThoughtBubbleEdge(thoughtBubbleEdgesMap, "conv1", mockEdge)
-            addThoughtBubbleEdge(thoughtBubbleEdgesMap, "conv2", mockEdge2)
-            thoughtBubbleEdgesMap.clear()
-
-            const {edges} = layoutRadial({
-                ...defaultLayoutParams,
-                agentsInNetwork: threeAgentNetwork,
-                isAwaitingLlm: true,
-                thoughtBubbleEdges: thoughtBubbleEdgesMap,
-            })
-            const thoughtBubbleEdges = edges.filter((e) => e.type === "thoughtBubbleEdge")
-
-            expect(thoughtBubbleEdges).toHaveLength(0)
-        })
-
-        it.each([
-            {layoutFunction: layoutRadial, name: "radial"},
-            {layoutFunction: layoutLinear, name: "linear"},
-        ])("$name layout: should add thought bubble from cache when no duplicate ids exist", ({layoutFunction}) => {
-            const singleNodeMap = new Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>()
-            const bubble: ThoughtBubbleEdgeShape = {
-                id: "tb1",
-                source: "A",
-                target: "B",
-                type: "thoughtBubbleEdge",
-                data: {text: "x"},
-            }
-            addThoughtBubbleEdge(singleNodeMap, "conv-x", bubble)
-
-            const {edges} = layoutFunction({
-                ...defaultLayoutParams,
-                agentsInNetwork: [{origin: "A", tools: []}],
-                isAwaitingLlm: true,
-                thoughtBubbleEdges: singleNodeMap,
-            })
-            const bubbleEdges = edges.filter((e) => e.type === "thoughtBubbleEdge")
-            expect(bubbleEdges).toHaveLength(1)
-            expect(bubbleEdges[0].id).toBe("tb1")
-        })
-
-        it.each([
-            {layoutFunction: layoutRadial, name: "radial"},
-            {layoutFunction: layoutLinear, name: "linear"},
-        ])("$name layout: should add thought bubble when network already has non-thought edges", ({layoutFunction}) => {
-            const tbMap = new Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>()
-            const bubble: ThoughtBubbleEdgeShape = {
-                id: "should-add",
-                source: "agent1",
-                target: "agent2",
-                type: "thoughtBubbleEdge",
-                data: {text: "Test message"},
-            }
-            addThoughtBubbleEdge(tbMap, "not-add", bubble)
-
-            const agents: ConnectivityInfo[] = [
-                {origin: "agent1", tools: ["agent2"]},
-                {origin: "agent2", tools: []},
-            ]
-
-            const {edges} = layoutFunction({
-                ...defaultLayoutParams,
-                agentsInNetwork: agents,
-                thoughtBubbleEdges: tbMap,
-            })
-            const thoughtBubbleEdges = edges.filter((e) => e.type === "thoughtBubbleEdge")
-            expect(thoughtBubbleEdges).toHaveLength(1)
-            expect(thoughtBubbleEdges[0].id).toBe("should-add")
-        })
-
-        it.each([
-            {layoutFunction: layoutRadial, name: "radial"},
-            {layoutFunction: layoutLinear, name: "linear"},
-        ])(
-            "$name layout: should skip thought bubble when an existing network edge has the same id",
-            ({layoutFunction}) => {
-                const tbMap = new Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>()
-                const bubble: ThoughtBubbleEdgeShape = {
-                    id: "B-edge-A",
-                    source: "A",
-                    target: "B",
-                    type: "thoughtBubbleEdge",
-                }
-                addThoughtBubbleEdge(tbMap, "dup-net", bubble)
-
-                const agents: ConnectivityInfo[] = [
-                    {origin: "A", tools: ["B"]},
-                    {origin: "B", tools: []},
-                ]
-
-                const {edges} = layoutFunction({
-                    ...defaultLayoutParams,
-                    agentsInNetwork: agents,
-                    thoughtBubbleEdges: tbMap,
-                })
-
-                const thoughtBubbleEdges = edges.filter((e) => e.type === "thoughtBubbleEdge")
-                expect(thoughtBubbleEdges).toHaveLength(0)
-                expect(edges.some((e) => e.id === "B-edge-A" && e.type !== "thoughtBubbleEdge")).toBeTruthy()
-            }
-        )
     })
 })
