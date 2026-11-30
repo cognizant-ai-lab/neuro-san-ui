@@ -22,10 +22,10 @@ export default defineConfig({
             provider: "istanbul",
             reporter: ["text-summary"],
             thresholds: {
-                statements: -37,
-                branches: -68,
-                functions: -4,
-                lines: -19,
+                statements: -7,
+                branches: -24,
+                functions: -0,
+                lines: -2,
             },
         },
         // TODO: potential small optimization: consider using `node` environment for non-UI tests
