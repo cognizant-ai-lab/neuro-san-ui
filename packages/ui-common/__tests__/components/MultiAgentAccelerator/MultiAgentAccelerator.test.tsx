@@ -19,7 +19,6 @@ import {act, render, screen, waitFor, waitForElementToBeRemoved, within} from "@
 import {userEvent} from "@testing-library/user-event"
 import {SnackbarProvider} from "notistack"
 import {Children, isValidElement, ReactNode, Ref} from "react"
-import * as z from "zod"
 
 import {
     LIST_NETWORKS_RESPONSE,
@@ -51,7 +50,6 @@ import {
     TRIGGER_APP_TOUR_EVENT_NAME,
 } from "../../../components/MultiAgentAccelerator/const"
 import {MultiAgentAccelerator} from "../../../components/MultiAgentAccelerator/MultiAgentAccelerator"
-import {BYOK} from "../../../components/MultiAgentAccelerator/Schema/SlyData"
 import {SidebarProps} from "../../../components/MultiAgentAccelerator/Sidebar/Sidebar"
 import {MAIN_TOUR_STEPS} from "../../../components/MultiAgentAccelerator/Tour/MainTourSteps"
 import {
@@ -1688,12 +1686,9 @@ describe("MultiAgentAccelerator", () => {
                             },
                         },
                         required: ["llm_config"],
-                    } satisfies z.infer<typeof BYOK>,
+                    },
                 },
             } satisfies FunctionResponse)
-
-            // Validate against schema. Mostly just to "test our test".
-            BYOK.parse((await getAgentFunction(null, null, null)).function?.sly_data_schema)
 
             // Add an existing API key to the store. This represents the key that the user has supplied
             useSettingsStore.getState().updateSettings({
@@ -1759,7 +1754,7 @@ describe("MultiAgentAccelerator", () => {
                                 },
                             },
                             required: ["llm_config"],
-                        } satisfies z.infer<typeof BYOK>,
+                        },
                     },
                 } satisfies FunctionResponse)
                 useSettingsStore.getState().updateSettings({

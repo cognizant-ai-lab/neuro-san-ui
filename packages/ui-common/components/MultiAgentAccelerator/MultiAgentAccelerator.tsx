@@ -48,7 +48,6 @@ import {
 } from "./const"
 import {NeuroSanStudioCallout} from "./NeuroSanStudioCallout"
 import {PanelSeparator, SEPARATOR_HIT_WIDTH} from "./PanelSeparator"
-import {BYOK} from "./Schema/SlyData"
 import {Sidebar} from "./Sidebar/Sidebar"
 import {
     extractTemporaryNetworksFromMessage,
@@ -72,6 +71,7 @@ import {
     getEndpoint,
     getEndpointField,
     LLM_PROVIDER_API_KEY_FIELD,
+    LLM_PROVIDERS,
     LLMProvider,
     useSettingsStore,
 } from "../../state/Settings"
@@ -90,6 +90,7 @@ import {
     spinningBorder,
 } from "../../Theme/sheen"
 import {toDisplayName} from "../../utils/AgentName"
+import {getLlmConfigFields} from "../../utils/SlyDataSchema"
 import {getZIndex} from "../../utils/zIndexLayers"
 import {ChatCommon, ChatCommonHandle} from "../AgentChat/ChatCommon/ChatCommon"
 import {LlmChatButton} from "../AgentChat/Common/LlmChatButton"
@@ -127,21 +128,6 @@ const isCollapsedSize = (size: PanelSize) => size.asPercentage < 0.5
 const EMPTY_THOUGHT_BUBBLE_EDGES = new Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>()
 
 /**
- * Given a SlyData schema, returns the names of the BYOK `llm_config` fields the agent network accepts.
- * @param slyDataSchema The SlyData schema, if any.
- * @returns The `llm_config` field names. Empty if the network doesn't require an `llm_config`.
- */
-const getLlmConfigFields = (slyDataSchema: unknown): readonly string[] => {
-    const parsedSchema = BYOK.safeParse(slyDataSchema)
-
-    if (!parsedSchema.success || !parsedSchema.data.required?.includes("llm_config")) {
-        return []
-    }
-
-    return Object.keys(parsedSchema.data.properties?.llm_config?.properties ?? {})
-}
-
-/**
  * Given a SlyData schema, returns the set of LLM providers that are supported by the agent network.
  * @param agentLlmConfig The `llm_config` property of the SlyData schema, if any.
  * @returns A Set of LLM providers for which BYOK keys are supported by the current network. Empty if none.
@@ -150,10 +136,9 @@ const getLlmConfigFields = (slyDataSchema: unknown): readonly string[] => {
  */
 const getSupportedLlmProviders = (agentLlmConfig: unknown): ReadonlySet<LLMProvider> => {
     const fields = getLlmConfigFields(agentLlmConfig)
-    const providers = Object.keys(LLM_PROVIDER_API_KEY_FIELD) as LLMProvider[]
 
     return new Set(
-        providers.filter((provider) => {
+        LLM_PROVIDERS.filter((provider) => {
             const endpointField = getEndpointField(provider)
             return (
                 fields.includes(LLM_PROVIDER_API_KEY_FIELD[provider]) &&

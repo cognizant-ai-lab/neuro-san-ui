@@ -32,6 +32,7 @@ import {
     getEndpoint,
     LLM_PROVIDER_API_KEY_FIELD,
     LLM_PROVIDER_ENDPOINT_FIELD,
+    LLM_PROVIDERS,
     LLMProvider,
     useSettingsStore,
 } from "../../../state/Settings"
@@ -63,7 +64,7 @@ const hasEndpoint = (vendor: LLMProvider): boolean => Object.hasOwn(LLM_PROVIDER
  * Only one of them can be saved, since the network can only get one key in that field.
  */
 export const getConflictingProvider = (vendor: LLMProvider, apiKeys: ApiKeysMap): LLMProvider | undefined =>
-    (Object.keys(LLM_PROVIDER_API_KEY_FIELD) as LLMProvider[]).find(
+    LLM_PROVIDERS.find(
         (other) =>
             other !== vendor &&
             LLM_PROVIDER_API_KEY_FIELD[other] === LLM_PROVIDER_API_KEY_FIELD[vendor] &&

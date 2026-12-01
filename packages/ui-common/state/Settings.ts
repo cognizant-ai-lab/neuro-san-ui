@@ -33,7 +33,9 @@ type DeepPartial<T> = {
 }
 
 // "LLM Router" is an LLM router that uses the OpenAI API format, such as LiteLLM or OpenRouter
-export type LLMProvider = "OpenAI" | "Anthropic" | "Google" | "LLM Router"
+export const LLM_PROVIDERS = ["OpenAI", "Anthropic", "Google", "LLM Router"] as const
+
+export type LLMProvider = (typeof LLM_PROVIDERS)[number]
 
 export type LogoSource = "none" | "generic" | "auto"
 
