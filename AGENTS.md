@@ -55,9 +55,8 @@ under a `TEMPORARY_NETWORK_FOLDER` prefix. That prefix is stripped before callin
 **Styling.** MUI with a custom "sheen" glass design system in `packages/ui-common/Theme/sheen.ts` (`glassSurface`,
 `gradientBorder`, `getSheen(theme)`, radius and easing constants) plus palettes in `Palettes.ts`. Let the theme do the
 work: use the theme helpers, palette, typography and spacing (`theme.typography`, `theme.spacing()`) rather than
-hard-coding colors, font sizes or rem/px values. Read colors from `(theme.vars ?? theme).palette`. The app theme enables
-MUI CSS variables, so `theme.vars` holds `var(--mui-...)` references that follow the light/dark switch. MUI types `vars`
-as optional, hence the fallback. If a raw value is unavoidable, use a round number. Put repeated styles in a `styled()`
+hard-coding colors, font sizes or rem/px values. Read colors from `theme.vars`, falling back to `theme`, so they
+follow the light/dark switch. If a raw value is unavoidable, use a round number. Put repeated styles in a `styled()`
 component instead of repeating them inline. Prefer MUI's default stacking (`theme.zIndex`) and add a layer in
 `utils/zIndexLayers.ts` only when the defaults aren't enough. `gradientBorder` makes its host `position: relative`,
 which affects which elements stack on top of each other.
