@@ -118,7 +118,8 @@ export const LLM_PROVIDER_API_KEY_FIELD = {
     OpenAI: "openai_api_key",
     Anthropic: "anthropic_api_key",
     Google: "google_api_key",
-    // A router key takes the OpenAI key's place, so only one of the two can be used
+    // The router and OpenAI keys both go in `openai_api_key`, and a request to neuro-san can only have one, so only
+    // let the user save one of them.
     "LLM Router": "openai_api_key",
 } as const satisfies Record<LLMProvider, string>
 
