@@ -13,6 +13,8 @@ import Tooltip from "@mui/material/Tooltip"
 import Typography from "@mui/material/Typography"
 import {ComponentType, FC, ChangeEvent as ReactChangeEvent, ReactNode, useEffect, useRef, useState} from "react"
 
+import {FadingCheckmark, useCheckmarkFade} from "./FadingCheckmark"
+import InfoTip from "./InfoTip"
 import {isKeyValidationFailure, KeyValidationFailure, KeyValidationResult} from "../../controller/llm/Providers"
 import {LLMProvider} from "../../state/Settings"
 import {ConfirmationModal} from "../Common/ConfirmationModal"
@@ -35,6 +37,8 @@ const SubRow: FC<{children: ReactNode}> = ({children}) => (
 )
 
 interface ApiKeyInputProps {
+    /** Checkmark shown after the key is saved. */
+    readonly checkmark: ReturnType<typeof useCheckmarkFade>
     /** Another vendor with a saved key that this vendor's key can't be saved alongside. */
     readonly conflictingVendor?: LLMProvider
     /** Help text shown under the endpoint URL while it's being edited. */
@@ -52,6 +56,8 @@ interface ApiKeyInputProps {
     readonly persistedEndpoint?: string
     readonly persistedValue: string
     readonly placeholder: string
+    /** Help shown in the info icon at the end of the key line. */
+    readonly tooltip: ReactNode
     readonly vendor: LLMProvider
 }
 
@@ -61,6 +67,7 @@ interface ApiKeyInputProps {
  * saved with.
  */
 export const ApiKeyInput: FC<ApiKeyInputProps> = ({
+    checkmark,
     conflictingVendor,
     endpointHelperText,
     forgetKey,
@@ -75,6 +82,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
     persistedEndpoint,
     persistedValue,
     placeholder,
+    tooltip,
     vendor,
 }) => {
     // Edits and unmounts invalidate a pending test, even if the same key is entered again.
@@ -175,7 +183,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                 display: "flex",
                 flexWrap: "wrap",
                 alignItems: "center",
-                flex: 1,
+                width: "100%",
                 minWidth: 0,
                 columnGap: 1.5,
                 rowGap: 1,
@@ -304,6 +312,11 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
             >
                 Forget
             </Button>
+            {/* On the key line, so they stay level with the key when the base URL lines show below it */}
+            <FadingCheckmark show={checkmark.show} />
+            <Box sx={{flexShrink: 0, ml: 0.5}}>
+                <InfoTip title={tooltip} />
+            </Box>
             {hasEndpoint && editingEndpoint ? (
                 <>
                     <SubRow>

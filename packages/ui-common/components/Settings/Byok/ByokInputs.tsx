@@ -22,7 +22,6 @@ import {KeyValidationFailure} from "../../../controller/llm/Providers"
 import {getApiKey, getEndpoint, LLMProvider} from "../../../state/Settings"
 import {ApiKeyErrorBanner, ApiKeyFailure} from "../ApiKeyErrorBanner"
 import {ApiKeyInput} from "../ApiKeyInput"
-import {SettingsRow} from "../SettingsRow"
 
 export interface ByokInputsProps {
     /** Persisted endpoint URLs to display in inputs. */
@@ -79,35 +78,30 @@ export const ByokInputs: FC<ByokInputsProps> = ({
         <Box sx={{display: "flex", flexDirection: "column", alignItems: "center", gap: 1.5, mt: 1, width: "100%"}}>
             {configs.map(
                 ({checkmark, endpointHelperText, hasEndpoint, idSuffix, logo, onTest, placeholder, vendor}) => (
-                    <SettingsRow
+                    <ApiKeyInput
                         checkmark={checkmark}
+                        conflictingVendor={getConflictingProvider(vendor, apiKeys)}
+                        endpointHelperText={endpointHelperText}
+                        forgetKey={() => onPersistKey(vendor, "", "", checkmark, 0)}
+                        id={`${id}-${idSuffix}`}
                         key={`${id}-${idSuffix}`}
-                        label=""
+                        logo={logo}
+                        onEndpointChange={onEndpointChange}
+                        onResultChange={onKeyResultChange}
+                        onSaveUnverified={
+                            keyFailures.some((failure) => failure.vendor === vendor && failure.canSaveUnverified)
+                                ? (key, endpoint) => onPersistKey(vendor, key, endpoint, checkmark, Date.now(), true)
+                                : undefined
+                        }
+                        onSave={(key, endpoint) => onPersistKey(vendor, key, endpoint, checkmark, Date.now())}
+                        onTest={onTest}
+                        onValueChange={onValueChange}
+                        persistedEndpoint={hasEndpoint ? getEndpoint(apiEndpoints, vendor) : undefined}
+                        persistedValue={getApiKey(apiKeys, vendor)}
+                        placeholder={placeholder}
                         tooltip={`API key for ${vendor}.`}
-                    >
-                        <ApiKeyInput
-                            conflictingVendor={getConflictingProvider(vendor, apiKeys)}
-                            endpointHelperText={endpointHelperText}
-                            forgetKey={() => onPersistKey(vendor, "", "", checkmark, 0)}
-                            id={`${id}-${idSuffix}`}
-                            logo={logo}
-                            onEndpointChange={onEndpointChange}
-                            onResultChange={onKeyResultChange}
-                            onSaveUnverified={
-                                keyFailures.some((failure) => failure.vendor === vendor && failure.canSaveUnverified)
-                                    ? (key, endpoint) =>
-                                          onPersistKey(vendor, key, endpoint, checkmark, Date.now(), true)
-                                    : undefined
-                            }
-                            onSave={(key, endpoint) => onPersistKey(vendor, key, endpoint, checkmark, Date.now())}
-                            onTest={onTest}
-                            onValueChange={onValueChange}
-                            persistedEndpoint={hasEndpoint ? getEndpoint(apiEndpoints, vendor) : undefined}
-                            persistedValue={getApiKey(apiKeys, vendor)}
-                            placeholder={placeholder}
-                            vendor={vendor}
-                        />
-                    </SettingsRow>
+                        vendor={vendor}
+                    />
                 )
             )}
         </Box>
