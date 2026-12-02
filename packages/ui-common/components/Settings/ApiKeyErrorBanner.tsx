@@ -76,7 +76,7 @@ export const ApiKeyErrorBanner: FC<ApiKeyErrorBannerProps> = ({id, failures}) =>
                 {failures.map((failure) => (
                     <FailureRow
                         failure={failure}
-                        id={`${id}-${failure.vendor.toLowerCase().replaceAll(" ", "-")}`}
+                        id={`${id}-${failure.vendor.toLowerCase()}`}
                         key={failure.vendor}
                     />
                 ))}
