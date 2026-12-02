@@ -111,11 +111,15 @@ main() {
     fi
 
     # Use jq to extract the uncovered counts and format them as a new thresholds block for vitest.config.ts.
+    # Negative thresholds are maximum uncovered counts. Zero uncovered is written as 100 (percent) because Vitest treats
+    # -0 as a 0% minimum, which would disable the check.
     jq -r '
-    "                statements: -\(.total.statements.total - .total.statements.covered),",
-    "                branches: -\(.total.branches.total - .total.branches.covered),",
-    "                functions: -\(.total.functions.total - .total.functions.covered),",
-    "                lines: -\(.total.lines.total - .total.lines.covered),"
+    def threshold(metric): (metric.total - metric.covered) as $uncovered
+        | if $uncovered == 0 then 100 else -$uncovered end;
+    "                statements: \(threshold(.total.statements)),",
+    "                branches: \(threshold(.total.branches)),",
+    "                functions: \(threshold(.total.functions)),",
+    "                lines: \(threshold(.total.lines)),"
   ' "${coverage_summary}" >"${new_coverage_values}"
 
     # Regex for locating the thresholds block in vitest.config.ts.

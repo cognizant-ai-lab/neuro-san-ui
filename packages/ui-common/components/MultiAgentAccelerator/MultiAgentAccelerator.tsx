@@ -55,7 +55,6 @@ import {
     notifySaveError,
     streamNetworkDesignerUpsert,
 } from "./TemporaryNetworks"
-import {ThoughtBubbleEdgeShape} from "./ThoughtBubbles/ThoughtBubbleEdge"
 import {MAIN_TOUR_STEPS} from "./Tour/MainTourSteps"
 import {FloatingPanel} from "./Workspace/FloatingPanel"
 import {getAgentFunction, getAgentNetworks, getConnectivity} from "../../controller/agent/Agent"
@@ -124,9 +123,6 @@ const DEFAULT_TOP_OFFSET = 76
 // Treat panels at (or within rounding of) 0% as collapsed
 const isCollapsedSize = (size: PanelSize) => size.asPercentage < 0.5
 
-// Optimization to avoid creating a new empty map on every render
-const EMPTY_THOUGHT_BUBBLE_EDGES = new Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>()
-
 /**
  * Given a SlyData schema, returns the set of LLM providers that are supported by the agent network.
  * @param agentLlmConfig The `llm_config` property of the SlyData schema, if any.
@@ -174,8 +170,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
 
     const [isEditingNetwork, setIsEditingNetwork] = useState(false)
 
-    // Track streaming state - controls thought bubble cleanup timer, and enables "zen mode" (hides outer panels after
-    // animation)
+    // Indicates whether a response is currently streaming from the server
     const [isStreaming, setIsStreaming] = useState(false)
 
     const [networks, setNetworks] = useState<readonly AgentInfo[]>([])
@@ -228,11 +223,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     const [currentConversations, setCurrentConversations] = useState<AgentConversation[]>([])
 
     const [networkToBeDeleted, setNetworkToBeDeleted] = useState<string | null>(null)
-
-    // State to hold thought bubble edges - avoids duplicates across layout recalculations
-    const [thoughtBubbleEdges, setThoughtBubbleEdges] = useState<
-        Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>
-    >(new Map())
 
     const [confirmationModalOpen, setConfirmationModalOpen] = useState<boolean>(false)
     const [tourModalOpen, setTourModalOpen] = useState<boolean>(false)
@@ -318,11 +308,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         state.hasShown(AnnouncementId.NeuroSanStudioGithubStar)
     )
     const markAnnouncementShown = useAnnouncementsStore((state) => state.markShown)
-
-    const resetState = useCallback(() => {
-        setThoughtBubbleEdges(new Map())
-        setIsStreaming(false)
-    }, [])
 
     // Reference to the ChatCommon component to allow external stop button to call its handleStop method
     const chatRef = useRef<ChatCommonHandle | null>(null)
@@ -503,8 +488,8 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     // Handle external stop button click - stops streaming and exits zen mode
     const handleExternalStop = useCallback(() => {
         chatRef.current?.handleStop()
-        resetState()
-    }, [resetState])
+        setIsStreaming(false)
+    }, [])
 
     useEffect(() => {
         ;(async () => {
@@ -827,7 +812,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         conversationsRef.current = null
         setCurrentConversations(null)
         setAgentsInNetworkDesigner([])
-        resetState()
+        setIsStreaming(false)
 
         // Un-collapse outer panels for Zen mode
         if (enableZenMode) {
@@ -837,7 +822,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
             setIsLeftCollapsed(leftPanelRef.current?.isCollapsed() === true)
             setIsRightCollapsed(rightPanelRef.current?.isCollapsed() === true)
         }
-    }, [enableZenMode, leftPanelRef, resetState, rightPanelRef, startPanelTransition])
+    }, [enableZenMode, leftPanelRef, rightPanelRef, startPanelTransition])
 
     const handleDeleteNetwork = (networkId: string, isExpired: boolean) => {
         if (isExpired) {
@@ -1002,9 +987,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
                         onSaveAgent={onSaveAgent}
                         safeArea={safeArea}
                         setIsEditingNetwork={setIsEditingNetwork}
-                        thoughtBubbleEdges={thoughtBubbleEdges}
                         setSelectedNetwork={changeSelectedNetwork}
-                        setThoughtBubbleEdges={setThoughtBubbleEdges}
                     />
                 </Box>
             </ReactFlowProvider>
@@ -1326,7 +1309,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
                                 isAgentNetworkDesignerMode={true}
                                 isAwaitingLlm={false}
                                 isStreaming={false}
-                                thoughtBubbleEdges={EMPTY_THOUGHT_BUBBLE_EDGES}
                             />
                         ) : (
                             <Typography
