@@ -18,7 +18,6 @@ import {createTheme, PaletteMode, ThemeProvider} from "@mui/material/styles"
 import {act, fireEvent, render, screen, waitFor} from "@testing-library/react"
 import {userEvent, UserEvent} from "@testing-library/user-event"
 import {NodePositionChange, NodeRemoveChange, ReactFlowProvider} from "@xyflow/react"
-import {FC, useEffect} from "react"
 
 import {makeTempNetwork} from "../../../../../../__tests__/common/NetworksListMock"
 import {withStrictMocks} from "../../../../../../__tests__/common/strictMocks"
@@ -28,7 +27,7 @@ import {
     AgentFlowProps,
     filterNodeEvents,
 } from "../../../../components/MultiAgentAccelerator/AgentFlow/AgentFlow"
-import {ThoughtBubbleEdgeShape} from "../../../../components/MultiAgentAccelerator/ThoughtBubbles/ThoughtBubbleEdge"
+import {ThoughtBubbles} from "../../../../components/MultiAgentAccelerator/ThoughtBubbles/ThoughtBubbles"
 import {listPublishedNetworks} from "../../../../controller/publish/Publish"
 import {ChatMessageType, ConnectivityInfo} from "../../../../generated/neuro-san/NeuroSanClient"
 import {useEnvironmentStore} from "../../../../state/Environment"
@@ -44,7 +43,6 @@ const AGENT_2 = "agent2"
 const AGENT_3 = "agent3"
 const CONV_1 = "conv-1"
 const CONV_2 = "conv-2"
-const CONV_WITH_TEXT = "conv-with-text"
 const DOCK_HEADER = "Network Editor"
 const DOCK_NETWORK_ID = "temporary/dock-test-net"
 const DOCK_NETWORK_NAME = "dock_network"
@@ -53,8 +51,7 @@ const INSTRUCTIONS_FIELD = "Instructions"
 // display_as value marking an editable LLM agent node.
 const LLM_AGENT_DISPLAY = "llm_agent"
 const MOCK_PLASMA_EDGE_TEST_ID = "mock-plasma-edge"
-const MOCK_THOUGHT_BUBBLE_EDGE_TEST_ID = "mock-thought-bubble-edge"
-const MOCK_THOUGHT_BUBBLE_OVERLAY_TEST_ID = "mock-thought-bubble-overlay"
+const MOCK_THOUGHT_BUBBLES_TEST_ID = "mock-thought-bubbles"
 const NETWORK = [
     {
         origin: AGENT_1,
@@ -73,9 +70,6 @@ const NETWORK = [
 
 const OLD_NETWORK_ID = "temporary/old-res"
 const SAVE_BUTTON = "Save"
-
-// React Flow edge type for thought-bubble edges (matches the source's edge `type`).
-const THOUGHT_BUBBLE_EDGE_TYPE = "thoughtBubbleEdge"
 const UPDATED_INSTRUCTIONS = "Updated instructions"
 
 //#endregion Constants
@@ -87,13 +81,6 @@ type KeyboardOpenTestCase = {
     readonly target: string
     readonly key: KeyboardEvent["key"]
     readonly opens: boolean
-}
-
-// Provide a mutable implementation for the ThoughtBubbleOverlay mock so individual
-// tests can swap the implementation without attempting to redefine the module
-// export (which can throw "Cannot redefine property" errors).
-type ThoughtBubbleOverlayProps = {
-    onBubbleHoverChange?: (id: string) => void
 }
 
 //#endregion Types
@@ -118,16 +105,8 @@ vi.mock("../../../../components/MultiAgentAccelerator/AgentFlow/PlasmaEdge", () 
     PlasmaEdge: () => <g data-testid={MOCK_PLASMA_EDGE_TEST_ID} />,
 }))
 
-vi.mock("../../../../components/MultiAgentAccelerator/ThoughtBubbles/ThoughtBubbleEdge", () => ({
-    ThoughtBubbleEdge: () => <g data-testid={MOCK_THOUGHT_BUBBLE_EDGE_TEST_ID} />,
-}))
-
-const defaultMockThoughtBubbleOverlay: FC<ThoughtBubbleOverlayProps> = () => (
-    <div data-testid={MOCK_THOUGHT_BUBBLE_OVERLAY_TEST_ID} />
-)
-let __MockThoughtBubbleOverlayImpl: FC<ThoughtBubbleOverlayProps> = defaultMockThoughtBubbleOverlay
-vi.mock("../../../../components/MultiAgentAccelerator/ThoughtBubbles/ThoughtBubbleOverlay", () => ({
-    ThoughtBubbleOverlay: (props: ThoughtBubbleOverlayProps) => __MockThoughtBubbleOverlayImpl(props),
+vi.mock("../../../../components/MultiAgentAccelerator/ThoughtBubbles/ThoughtBubbles", () => ({
+    ThoughtBubbles: vi.fn(() => <div data-testid={MOCK_THOUGHT_BUBBLES_TEST_ID} />),
 }))
 
 const mockFitView = vi.fn()
@@ -180,8 +159,6 @@ describe("AgentFlow", () => {
         isAwaitingLlm: false,
         isStreaming: false,
         onSaveAgent: vi.fn(),
-        thoughtBubbleEdges: new Map(),
-        setThoughtBubbleEdges: vi.fn(),
     }
 
     class MockResizeObserver {
@@ -257,17 +234,6 @@ describe("AgentFlow", () => {
         agentNames.forEach((agent) => {
             expect(container.querySelector(`[data-id="${CSS.escape(agent)}"]`)).not.toBeNull()
         })
-    }
-
-    // Simulates React's functional-setState pattern so tests can inspect the resulting Map.
-    const createThoughtBubbleEdgesStore = () => {
-        let map = new Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>()
-        const mockSetThoughtBubbleEdges = vi.fn((updater: unknown) => {
-            if (typeof updater === "function") {
-                map = (updater as (prev: typeof map) => typeof map)(map)
-            }
-        })
-        return {mockSetThoughtBubbleEdges, getThoughtBubbleEdgesMap: () => map}
     }
 
     describe("Basic Rendering", () => {
@@ -516,8 +482,6 @@ describe("AgentFlow", () => {
                         ]}
                         isAwaitingLlm={false}
                         isStreaming={false}
-                        thoughtBubbleEdges={new Map()}
-                        setThoughtBubbleEdges={vi.fn()}
                     />
                 </ReactFlowProvider>
             )
@@ -656,8 +620,6 @@ describe("AgentFlow", () => {
                                 type: ChatMessageType.AGENT,
                             },
                         ]}
-                        thoughtBubbleEdges={new Map()}
-                        setThoughtBubbleEdges={vi.fn()}
                     />
                 </ReactFlowProvider>
             )
@@ -725,586 +687,120 @@ describe("AgentFlow", () => {
     })
 
     describe("Thought Bubbles", () => {
-        it("Should render ThoughtBubbleOverlay component", () => {
+        it("Should toggle the thought bubbles setting from the toolbar", async () => {
             renderAgentFlowComponent()
 
-            expect(screen.getByTestId(MOCK_THOUGHT_BUBBLE_OVERLAY_TEST_ID)).toBeInTheDocument()
-        })
+            const thoughtBubbleButton = screen.getByRole("button", {name: "Thought bubbles"})
+            expect(thoughtBubbleButton).toHaveAttribute("aria-pressed", "true")
 
-        it("Should have a thought bubble toggle button", async () => {
-            const {container} = renderAgentFlowComponent()
-
-            const thoughtBubbleButton = container.querySelector("#thought-bubble-button")
-            expect(thoughtBubbleButton).toBeInTheDocument()
-
-            // Click to toggle thought bubbles off
             await user.click(thoughtBubbleButton)
+            expect(useSettingsStore.getState().settings.appearance.showThoughtBubbles).toBe(false)
+            expect(thoughtBubbleButton).toHaveAttribute("aria-pressed", "false")
 
-            // Button should still be there
-            expect(thoughtBubbleButton).toBeInTheDocument()
+            await user.click(thoughtBubbleButton)
+            expect(useSettingsStore.getState().settings.appearance.showThoughtBubbles).toBe(true)
+            expect(thoughtBubbleButton).toHaveAttribute("aria-pressed", "true")
         })
 
-        it("Should render ThoughtBubbleOverlay component when showing thought bubbles", () => {
-            renderAgentFlowComponent()
-
-            // ThoughtBubbleOverlay should be rendered (it's mocked)
-            expect(screen.getByTestId(MOCK_THOUGHT_BUBBLE_OVERLAY_TEST_ID)).toBeInTheDocument()
-        })
-
-        it("Should render ThoughtBubbleEdge in edge types", () => {
-            renderAgentFlowComponent()
-
-            // Component should render without errors
-            expect(screen.getByTestId(MOCK_THOUGHT_BUBBLE_OVERLAY_TEST_ID)).toBeInTheDocument()
-        })
-
-        it("Should handle conversations with text for thought bubbles", () => {
-            const conversationsWithText: AgentConversation[] = [
+        it("Should pass the network, conversations and streaming state to the thought bubbles", () => {
+            const conversations: AgentConversation[] = [
                 {
-                    id: "test-conv-with-text",
+                    id: CONV_1,
                     agents: new Set([AGENT_1, AGENT_2]),
                     startedAt: new Date(),
                     text: "What is the weather today?",
-                    type: ChatMessageType.HUMAN,
-                },
-            ]
-
-            const {container} = renderAgentFlowComponent({
-                currentConversations: conversationsWithText,
-                isStreaming: true,
-            })
-
-            // Component should render successfully with conversation text
-            expect(container).toBeInTheDocument()
-        })
-
-        it("Should call setThoughtBubbleEdges when conversations with text are added", () => {
-            const mockSetThoughtBubbleEdges = vi.fn()
-            const conversationsWithText = [
-                {
-                    id: CONV_WITH_TEXT,
-                    agents: new Set([AGENT_1, AGENT_2]),
-                    startedAt: new Date(),
-                    text: "Invoking Agent with inquiry: Test message",
                     type: ChatMessageType.AGENT,
                 },
             ]
 
-            const {rerender} = render(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={null}
-                        thoughtBubbleEdges={new Map()}
-                        setThoughtBubbleEdges={mockSetThoughtBubbleEdges}
-                    />
-                </ReactFlowProvider>
-            )
+            renderAgentFlowComponent({currentConversations: conversations, isStreaming: true})
 
-            // Update with conversations that have text
-            rerender(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={conversationsWithText}
-                        thoughtBubbleEdges={new Map()}
-                        setThoughtBubbleEdges={mockSetThoughtBubbleEdges}
-                    />
-                </ReactFlowProvider>
-            )
-
-            // Should have called setThoughtBubbleEdges to add the thought bubble
-            expect(mockSetThoughtBubbleEdges).toHaveBeenCalled()
-        })
-
-        it("Should handle thought bubble edges in the layout", () => {
-            const thoughtBubbleEdgesMap = new Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>([
-                [
-                    "test-edge",
-                    {
-                        edge: {
-                            id: "thought-bubble-test",
-                            source: AGENT_1,
-                            target: AGENT_2,
-                            type: THOUGHT_BUBBLE_EDGE_TYPE,
-                            data: {text: "Test thought bubble"},
-                        },
-                        timestamp: Date.now(),
-                    },
-                ],
-            ])
-
-            const {container} = renderAgentFlowComponent({
-                thoughtBubbleEdges: thoughtBubbleEdgesMap,
-            })
-
-            // Should render successfully with thought bubble edges
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
-        it("Should handle empty thought bubble edges map", () => {
-            const {container} = renderAgentFlowComponent({
-                thoughtBubbleEdges: new Map(),
-            })
-
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
-        it("Should prevent duplicate thought bubbles using thoughtBubbleEdges", () => {
-            const mockSetThoughtBubbleEdges = vi.fn()
-            const existingEdgesMap = new Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>([
-                [
-                    CONV_1,
-                    {
-                        edge: {
-                            id: "thought-bubble-conv-1",
-                            source: AGENT_1,
-                            target: AGENT_2,
-                            type: THOUGHT_BUBBLE_EDGE_TYPE,
-                            data: {
-                                text: '{"inquiry": "What is the weather?"}',
-                                showAlways: true,
-                                conversationId: CONV_1,
-                            },
-                        },
-                        timestamp: Date.now(),
-                    },
-                ],
-            ])
-
-            // Pre-populate with an existing edge
-
-            const duplicateConversations: AgentConversation[] = [
+            screen.getByTestId(MOCK_THOUGHT_BUBBLES_TEST_ID)
+            expect(ThoughtBubbles).toHaveBeenLastCalledWith(
                 {
-                    id: CONV_2,
-                    agents: new Set([AGENT_2, AGENT_3]),
-                    startedAt: new Date(),
-                    text: '{"inquiry": "What is the weather?"}', // Same parsed content
-                    type: ChatMessageType.AGENT,
+                    agentsInNetwork: NETWORK,
+                    conversations,
+                    isStreaming: true,
+                    rightInset: 0,
+                    topInset: 0,
                 },
-            ]
-
-            const {container} = render(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={duplicateConversations}
-                        thoughtBubbleEdges={existingEdgesMap}
-                        setThoughtBubbleEdges={mockSetThoughtBubbleEdges}
-                    />
-                </ReactFlowProvider>
+                undefined
             )
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-
-            // Should NOT add a new edge because the parsed text already exists in thoughtBubbleEdges
-            // The mock may be called but the logic should skip adding duplicate
-            expect(container).toBeInTheDocument()
         })
 
-        it("Should limit thought bubbles to MAX_THOUGHT_BUBBLES (5) and drop oldest", () => {
-            const {mockSetThoughtBubbleEdges, getThoughtBubbleEdgesMap} = createThoughtBubbleEdgesStore()
+        it("Should keep the thought bubbles clear of the safe area", () => {
+            renderAgentFlowComponent({safeArea: {top: 40, right: 320, bottom: 10, left: 280}})
 
-            // Create 6 conversations to exceed the MAX_THOUGHT_BUBBLES limit
-            const manyConversations: AgentConversation[] = Array.from({length: 6}, (_, i) => ({
-                id: `conv-${i}`,
-                agents: new Set([AGENT_1, AGENT_2]),
-                startedAt: new Date(Date.now() + i * 1000), // Different startedAts so oldest is conv-0
-                text: `{"inquiry": "Message ${i}"}`, // Unique messages
-                type: ChatMessageType.AGENT,
-            }))
-
-            render(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={manyConversations}
-                        thoughtBubbleEdges={new Map()}
-                        setThoughtBubbleEdges={mockSetThoughtBubbleEdges}
-                        isStreaming={true}
-                    />
-                </ReactFlowProvider>
+            expect(ThoughtBubbles).toHaveBeenLastCalledWith(
+                expect.objectContaining({rightInset: 320, topInset: 40}),
+                undefined
             )
-
-            // Map must be capped at MAX_THOUGHT_BUBBLES (5)
-            expect(getThoughtBubbleEdgesMap().size).toBeLessThanOrEqual(5)
-            // Oldest bubble (conv-0) should have been evicted
-            expect(getThoughtBubbleEdgesMap().has("conv-0")).toBe(false)
-            // Newest bubble (conv-5) should still be present
-            expect(getThoughtBubbleEdgesMap().has("conv-5")).toBe(true)
         })
 
-        it("Should clean up thought bubbles after timeout", () => {
-            vi.useFakeTimers()
-            const {mockSetThoughtBubbleEdges, getThoughtBubbleEdgesMap} = createThoughtBubbleEdgesStore()
+        it("Should still render the thought bubbles when the setting is off", async () => {
+            renderAgentFlowComponent()
 
-            const conversationsWithText: AgentConversation[] = [
-                {
-                    id: "conv-timeout-test",
-                    agents: new Set([AGENT_1, AGENT_2]),
-                    startedAt: new Date(),
-                    text: "Invoking Agent with inquiry: Test timeout message",
-                    type: ChatMessageType.AGENT,
-                },
-            ]
+            await user.click(screen.getByRole("button", {name: "Thought bubbles"}))
 
-            render(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={conversationsWithText}
-                        isStreaming={true}
-                        thoughtBubbleEdges={new Map()}
-                        setThoughtBubbleEdges={mockSetThoughtBubbleEdges}
-                    />
-                </ReactFlowProvider>
-            )
-
-            // After initial render the bubble should have been added
-            expect(getThoughtBubbleEdgesMap().size).toBe(1)
-            expect(getThoughtBubbleEdgesMap().has("conv-timeout-test")).toBe(true)
-
-            // Fast-forward time by 11 seconds (past THOUGHT_BUBBLE_TIMEOUT_MS of 10 seconds)
-            act(() => {
-                vi.advanceTimersByTime(11000)
-            })
-
-            // The bubble should have been removed from the map after expiry
-            expect(getThoughtBubbleEdgesMap().size).toBe(0)
-        })
-
-        it("Should handle hover state changes for thought bubbles", () => {
-            const currentConversations: AgentConversation[] = [
-                {
-                    id: "hover-test-conv",
-                    agents: new Set([AGENT_1, AGENT_2]),
-                    startedAt: new Date(),
-                    text: "Invoking Agent with inquiry: Hover test",
-                    type: ChatMessageType.AGENT,
-                },
-            ]
-            renderAgentFlowComponent({
-                currentConversations,
-                isStreaming: true,
-            })
-
-            // Component should render with thought bubble overlay
-            expect(screen.getByTestId(MOCK_THOUGHT_BUBBLE_OVERLAY_TEST_ID)).toBeInTheDocument()
-        })
-
-        it("Should prevent expired bubbles from being removed when hovered", async () => {
-            vi.useFakeTimers()
-            const mockSetThoughtBubbleEdges = vi.fn()
-
-            // Create a conversation that will be added as a thought bubble
-            const conversationsWithText: AgentConversation[] = [
-                {
-                    id: "hover-prevent-expire-conv",
-                    agents: new Set([AGENT_1, AGENT_2]),
-                    startedAt: new Date(),
-                    text: "Invoking Agent with inquiry: Hover prevents expiry",
-                    type: ChatMessageType.AGENT,
-                },
-            ]
-
-            // Mock ThoughtBubbleOverlay to simulate hover behavior
-            const MockThoughtBubbleOverlay: FC<ThoughtBubbleOverlayProps> = ({onBubbleHoverChange}) => {
-                // Simulate hover on mount
-                useEffect(() => {
-                    if (onBubbleHoverChange) {
-                        onBubbleHoverChange("thought-bubble-hover-prevent-expire-conv")
-                    }
-                }, [onBubbleHoverChange])
-                return <div data-testid={MOCK_THOUGHT_BUBBLE_OVERLAY_TEST_ID} />
-            }
-
-            const previousImpl = __MockThoughtBubbleOverlayImpl
-            __MockThoughtBubbleOverlayImpl = MockThoughtBubbleOverlay
-
-            render(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={conversationsWithText}
-                        isStreaming={true}
-                        thoughtBubbleEdges={new Map()}
-                        setThoughtBubbleEdges={mockSetThoughtBubbleEdges}
-                    />
-                </ReactFlowProvider>
-            )
-
-            // Fast-forward time by 11 seconds to trigger cleanup (past the 10-second timeout)
-            act(() => {
-                vi.advanceTimersByTime(11000)
-            })
-
-            // The bubble should not be removed because it's being hovered
-            // We can verify by checking that the component still renders
-            expect(screen.getByTestId(MOCK_THOUGHT_BUBBLE_OVERLAY_TEST_ID)).toBeInTheDocument()
-
-            __MockThoughtBubbleOverlayImpl = previousImpl
-        })
-
-        it("Should drop expired bubbles first when overflow limit is reached", () => {
-            vi.useFakeTimers()
-            const mockSetThoughtBubbleEdges = vi.fn()
-
-            // Create 5 conversations to fill MAX_THOUGHT_BUBBLES (5) with bubbles whose startedAt is the current
-            // fake time
-            const initialConversations: AgentConversation[] = Array.from({length: 5}, (_, i) => ({
-                id: `conv-expire-overflow-${i}`,
-                agents: new Set([AGENT_1, AGENT_2]),
-                startedAt: new Date(),
-                text: `Invoking Agent with inquiry: Initial overflow message ${i}`,
-                type: ChatMessageType.AGENT,
-            }))
-
-            const {rerender} = render(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={initialConversations}
-                        thoughtBubbleEdges={new Map()}
-                        setThoughtBubbleEdges={mockSetThoughtBubbleEdges}
-                    />
-                </ReactFlowProvider>
-            )
-
-            // Advance 1 second past THOUGHT_BUBBLE_TIMEOUT_MS (which is 10 seconds), so those 5 bubbles are expired.
-            act(() => {
-                vi.advanceTimersByTime(11000)
-            })
-
-            // Now add a 6th conversation. allBubbles will be 6 (>MAX=5), so the overflow handler will run.
-            const extraConversation: AgentConversation = {
-                id: "conv-expire-overflow-extra",
-                agents: new Set([AGENT_2, AGENT_3]),
-                startedAt: new Date(),
-                text: "Invoking Agent with inquiry: Extra overflow message",
-                type: ChatMessageType.AGENT,
-            }
-
-            rerender(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={[...initialConversations, extraConversation]}
-                        thoughtBubbleEdges={new Map()}
-                        setThoughtBubbleEdges={mockSetThoughtBubbleEdges}
-                    />
-                </ReactFlowProvider>
-            )
-
-            // setThoughtBubbleEdges should have been called (for both add and remove paths).
-            expect(mockSetThoughtBubbleEdges).toHaveBeenCalled()
-        })
-
-        it("Should handle case-insensitive duplicate detection in thought bubbles", () => {
-            const conversationsWithCaseVariations: AgentConversation[] = [
-                {
-                    id: "conv-case-1",
-                    agents: new Set([AGENT_1, AGENT_2]),
-                    startedAt: new Date(),
-                    text: "Invoking Agent with inquiry: TEST MESSAGE",
-                    type: ChatMessageType.AGENT,
-                },
-                {
-                    id: "conv-case-2",
-                    agents: new Set([AGENT_2, AGENT_3]),
-                    startedAt: new Date(),
-                    text: "Invoking Agent with inquiry: test message", // Same but lowercase
-                    type: ChatMessageType.AGENT,
-                },
-            ]
-
-            const mockSetThoughtBubbleEdges = vi.fn()
-
-            render(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={conversationsWithCaseVariations}
-                        thoughtBubbleEdges={new Map()}
-                        setThoughtBubbleEdges={mockSetThoughtBubbleEdges}
-                    />
-                </ReactFlowProvider>
-            )
-
-            // Should only add one thought bubble due to duplicate detection
-            // The mock should be called but duplicates should be filtered
-            expect(mockSetThoughtBubbleEdges).toHaveBeenCalled()
-        })
-
-        it("Should handle thought bubble edges without text field", () => {
-            const existingEdgesMap = new Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>([
-                [
-                    "edge-without-text",
-                    {
-                        edge: {
-                            id: "thought-bubble-no-text",
-                            source: AGENT_1,
-                            target: AGENT_2,
-                            type: THOUGHT_BUBBLE_EDGE_TYPE,
-                            data: {
-                                // No text field
-                                showAlways: true,
-                                conversationId: "no-text-conv",
-                            },
-                        },
-                        timestamp: Date.now(),
-                    },
-                ],
-            ])
-
-            // Add an edge without text (to test the "if (edgeText)" branch)
-
-            const conversationsWithText: AgentConversation[] = [
-                {
-                    id: "new-conv",
-                    agents: new Set([AGENT_2, AGENT_3]),
-                    startedAt: new Date(),
-                    text: "Invoking Agent with inquiry: New message",
-                    type: ChatMessageType.AGENT,
-                },
-            ]
-
-            const {container} = render(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={conversationsWithText}
-                        thoughtBubbleEdges={existingEdgesMap}
-                        setThoughtBubbleEdges={vi.fn()}
-                    />
-                </ReactFlowProvider>
-            )
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-        })
-
-        it("Should handle clearing thoughtBubbleEdges map", () => {
-            const mockSetThoughtBubbleEdges = vi.fn()
-
-            const conversation1: AgentConversation = {
-                id: "conv-clear-test",
-                agents: new Set([AGENT_1, AGENT_2]),
-                startedAt: new Date(),
-                text: "Invoking Agent with inquiry: Clear test",
-                type: ChatMessageType.AGENT,
-            }
-
-            // Render with edges present (non-empty map)
-            const edgesMap = new Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>([
-                [
-                    "edge-1",
-                    {
-                        edge: {
-                            id: "test-edge-1",
-                            source: AGENT_1,
-                            target: AGENT_2,
-                            type: THOUGHT_BUBBLE_EDGE_TYPE,
-                            data: {text: "Test"},
-                        },
-                        timestamp: Date.now(),
-                    },
-                ],
-            ])
-
-            const {rerender} = render(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={[conversation1]}
-                        thoughtBubbleEdges={edgesMap}
-                        setThoughtBubbleEdges={mockSetThoughtBubbleEdges}
-                    />
-                </ReactFlowProvider>
-            )
-
-            // Verify it renders with non-empty map (covers thoughtBubbleEdges.size !== 0 branch)
-            expect(mockSetThoughtBubbleEdges).toHaveBeenCalled()
-
-            // Now clear the edges map
-            rerender(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={[conversation1]}
-                        thoughtBubbleEdges={new Map()} // Empty map
-                        setThoughtBubbleEdges={mockSetThoughtBubbleEdges}
-                    />
-                </ReactFlowProvider>
-            )
-
-            // Should render without errors when edges are cleared (covers thoughtBubbleEdges.size === 0 branch)
-            expect(mockSetThoughtBubbleEdges).toHaveBeenCalled()
+            // ThoughtBubbles reads the setting itself, so AgentFlow keeps rendering it either way
+            screen.getByTestId(MOCK_THOUGHT_BUBBLES_TEST_ID)
         })
     })
 
     describe("Conversations", () => {
-        it("Should handle null currentConversations", () => {
-            const {container} = renderAgentFlowComponent({currentConversations: null})
+        it.each<{desc: string; conversations: AgentConversation[] | null}>([
+            {desc: "no conversations", conversations: null},
+            {desc: "an empty conversations list", conversations: []},
+            {
+                desc: "conversations with several agents each",
+                conversations: [
+                    {
+                        id: CONV_1,
+                        agents: new Set([AGENT_1, AGENT_2]),
+                        startedAt: new Date(),
+                        type: ChatMessageType.AGENT,
+                    },
+                    {
+                        id: CONV_2,
+                        agents: new Set([AGENT_2, AGENT_3]),
+                        startedAt: new Date(),
+                        type: ChatMessageType.AGENT,
+                    },
+                ],
+            },
+            {
+                desc: "a conversation with no agents",
+                conversations: [
+                    {
+                        id: CONV_1,
+                        agents: new Set<string>(),
+                        startedAt: new Date(),
+                        text: "Message with no agents",
+                        type: ChatMessageType.AGENT,
+                    },
+                ],
+            },
+            {
+                desc: "a conversation naming an agent outside the network",
+                conversations: [
+                    {
+                        id: CONV_1,
+                        agents: new Set([AGENT_1, "not_in_network"]),
+                        startedAt: new Date(),
+                        text: "Talking to a stranger",
+                        type: ChatMessageType.AGENT,
+                    },
+                ],
+            },
+        ])("Should show only the network's agents with $desc", ({conversations}) => {
+            const {container} = renderAgentFlowComponent({currentConversations: conversations})
 
-            // Should render without errors
-            expect(container).toBeInTheDocument()
             verifyAgentNodes(container)
+            expect(ThoughtBubbles).toHaveBeenLastCalledWith(expect.objectContaining({conversations}), undefined)
         })
 
-        it("Should handle conversations with multiple agents", () => {
-            const multiAgentConversations: AgentConversation[] = [
-                {
-                    id: CONV_1,
-                    agents: new Set([AGENT_1, AGENT_2]),
-                    startedAt: new Date(),
-                    type: ChatMessageType.AGENT,
-                },
-                {
-                    id: CONV_2,
-                    agents: new Set([AGENT_2, AGENT_3]),
-                    startedAt: new Date(),
-                    type: ChatMessageType.AGENT,
-                },
-            ]
-
-            const {container} = renderAgentFlowComponent({currentConversations: multiAgentConversations})
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
-        it("Should handle conversations with text field", () => {
-            const conversationsWithText: AgentConversation[] = [
-                {
-                    id: CONV_1,
-                    agents: new Set([AGENT_1]),
-                    startedAt: new Date(),
-                    text: "Test inquiry text",
-                    type: ChatMessageType.HUMAN,
-                },
-            ]
-
-            const {container} = renderAgentFlowComponent({currentConversations: conversationsWithText})
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
-        it("Should handle empty conversations array", () => {
-            const {container} = renderAgentFlowComponent({currentConversations: []})
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
-        it("Should handle currentConversations becoming null (streaming complete)", () => {
-            const initialConversations: AgentConversation[] = [
+        it("Should stop highlighting agents when the conversations end", () => {
+            const conversations: AgentConversation[] = [
                 {
                     id: CONV_1,
                     agents: new Set([AGENT_1, AGENT_2]),
@@ -1314,12 +810,10 @@ describe("AgentFlow", () => {
                 },
             ]
 
-            const {rerender, container} = renderAgentFlowComponent({currentConversations: initialConversations})
+            const {rerender, container} = renderAgentFlowComponent({currentConversations: conversations})
+            expect(window.getComputedStyle(screen.getByTestId(AGENT_1)).animation).toMatch(/animation-\w+ 2s infinite/u)
 
-            // Initially should render with conversations
-            expect(container).toBeInTheDocument()
-
-            // Now set to null (simulating streaming complete)
+            // Streaming complete
             rerender(
                 <ReactFlowProvider>
                     <AgentFlow
@@ -1329,253 +823,9 @@ describe("AgentFlow", () => {
                 </ReactFlowProvider>
             )
 
-            // Should still render without errors
-            expect(container).toBeInTheDocument()
-        })
-
-        it("Should handle conversation with single agent", () => {
-            const singleAgentConv: AgentConversation[] = [
-                {
-                    id: CONV_1,
-                    agents: new Set([AGENT_1]),
-                    startedAt: new Date(),
-                    text: "Single agent message",
-                    type: ChatMessageType.AGENT,
-                },
-            ]
-
-            const {container} = renderAgentFlowComponent({currentConversations: singleAgentConv})
-
-            // Should render without errors (won't create edge with < 2 agents)
-            expect(container).toBeInTheDocument()
             verifyAgentNodes(container)
-        })
-
-        it("Should handle conversation with three or more agents", () => {
-            const multiAgentConv: AgentConversation[] = [
-                {
-                    id: CONV_1,
-                    agents: new Set([AGENT_1, AGENT_2, AGENT_3]),
-                    startedAt: new Date(),
-                    text: "Multi-agent message",
-                    type: ChatMessageType.AGENT,
-                },
-            ]
-
-            const {container} = renderAgentFlowComponent({currentConversations: multiAgentConv})
-
-            // Should render without errors (creates edge from first two agents)
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
-        it("Should handle conversations without text field", () => {
-            const conversationsWithoutText: AgentConversation[] = [
-                {
-                    id: CONV_1,
-                    agents: new Set([AGENT_1, AGENT_2]),
-                    startedAt: new Date(),
-                    type: ChatMessageType.AGENT,
-                    // No text field
-                },
-            ]
-
-            const {container} = renderAgentFlowComponent({currentConversations: conversationsWithoutText})
-
-            // Should render without errors (skips processing conversations without text)
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
-        it("Should handle empty agents set in conversation", () => {
-            const conversationsWithEmptyAgents: AgentConversation[] = [
-                {
-                    id: CONV_1,
-                    agents: new Set<string>(),
-                    startedAt: new Date(),
-                    text: "Message with no agents",
-                    type: ChatMessageType.AGENT,
-                },
-            ]
-
-            const {container} = renderAgentFlowComponent({currentConversations: conversationsWithEmptyAgents})
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
-        it("Should handle duplicate conversations with same parsed text", () => {
-            const duplicateConversations: AgentConversation[] = [
-                {
-                    id: CONV_1,
-                    agents: new Set([AGENT_1, AGENT_2]),
-                    startedAt: new Date(),
-                    text: '{"inquiry": "Same message"}',
-                    type: ChatMessageType.AGENT,
-                },
-                {
-                    id: CONV_2,
-                    agents: new Set([AGENT_2, AGENT_3]),
-                    startedAt: new Date(),
-                    text: '{"inquiry": "Same message"}', // Duplicate parsed content
-                    type: ChatMessageType.AGENT,
-                },
-            ]
-
-            const {container} = renderAgentFlowComponent({currentConversations: duplicateConversations})
-
-            // Should render without errors (deduplication should prevent double-add)
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
-        it("Should handle very long conversation text", () => {
-            const longTextConv: AgentConversation[] = [
-                {
-                    id: CONV_1,
-                    agents: new Set([AGENT_1, AGENT_2]),
-                    startedAt: new Date(),
-                    text: "a".repeat(1000), // Very long text
-                    type: ChatMessageType.AGENT,
-                },
-            ]
-
-            const {container} = renderAgentFlowComponent({currentConversations: longTextConv})
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
-        it("Should handle special characters in conversation text", () => {
-            const specialCharsConv: AgentConversation[] = [
-                {
-                    id: CONV_1,
-                    agents: new Set([AGENT_1, AGENT_2]),
-                    startedAt: new Date(),
-                    text: "Test with émojis 🎉 and spëcial çharacters",
-                    type: ChatMessageType.AGENT,
-                },
-            ]
-
-            const {container} = renderAgentFlowComponent({currentConversations: specialCharsConv})
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
-        it("Should handle conversations where bubble has no text field", () => {
-            const mockSetThoughtBubbleEdges = vi.fn()
-
-            // First, render with a conversation that has text
-            const currentConversations: AgentConversation[] = [
-                {
-                    id: CONV_WITH_TEXT,
-                    agents: new Set([AGENT_1, AGENT_2]),
-                    startedAt: new Date(),
-                    text: "Invoking Agent with inquiry: First message",
-                    type: ChatMessageType.AGENT,
-                },
-            ]
-            const {rerender} = render(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={currentConversations}
-                        thoughtBubbleEdges={new Map()}
-                        setThoughtBubbleEdges={mockSetThoughtBubbleEdges}
-                    />
-                </ReactFlowProvider>
-            )
-
-            // Now render with a conversation that has undefined text
-            // This tests the b.text || "" fallback in the normalizeText usage
-            const currentConversations1: AgentConversation[] = [
-                {
-                    id: "conv-no-text",
-                    agents: new Set([AGENT_2, AGENT_3]),
-                    startedAt: new Date(),
-                    type: ChatMessageType.AGENT,
-                },
-            ]
-            rerender(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={currentConversations1}
-                        thoughtBubbleEdges={new Map()}
-                        setThoughtBubbleEdges={vi.fn()}
-                    />
-                </ReactFlowProvider>
-            )
-
-            // Should render without errors (conversation without text should be skipped)
-            expect(mockSetThoughtBubbleEdges).toHaveBeenCalled()
-        })
-
-        it("Should not add duplicate conversations with same ID", () => {
-            const mockSetThoughtBubbleEdges = vi.fn()
-
-            const conversation: AgentConversation = {
-                id: "conv-duplicate-id",
-                agents: new Set([AGENT_1, AGENT_2]),
-                startedAt: new Date(),
-                text: "Invoking Agent with inquiry: Duplicate ID test",
-                type: ChatMessageType.AGENT,
-            }
-
-            render(
-                <ReactFlowProvider>
-                    <AgentFlow
-                        {...defaultProps}
-                        currentConversations={[conversation, conversation]} // Same conversation twice
-                        isStreaming={true}
-                        thoughtBubbleEdges={new Map()}
-                        setThoughtBubbleEdges={mockSetThoughtBubbleEdges}
-                    />
-                </ReactFlowProvider>
-            )
-
-            // Should only add once despite being in the array twice
-            expect(mockSetThoughtBubbleEdges).toHaveBeenCalledTimes(1)
-        })
-
-        it("Should handle conversations with empty text strings", () => {
-            const conversationsWithEmptyText: AgentConversation[] = [
-                {
-                    id: "empty-text-conv",
-                    agents: new Set([AGENT_1, AGENT_2]),
-                    startedAt: new Date(),
-                    text: "",
-                    type: ChatMessageType.AGENT,
-                },
-            ]
-
-            const {container} = renderAgentFlowComponent({currentConversations: conversationsWithEmptyText})
-
-            // Should render without errors (empty text should be handled gracefully)
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
-        it("Should handle conversations with whitespace-only text", () => {
-            const conversationsWithWhitespace: AgentConversation[] = [
-                {
-                    id: "whitespace-conv",
-                    agents: new Set([AGENT_1, AGENT_2]),
-                    startedAt: new Date(),
-                    text: "   \n\t   ",
-                    type: ChatMessageType.AI,
-                },
-            ]
-
-            const {container} = renderAgentFlowComponent({currentConversations: conversationsWithWhitespace})
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
+            expect(window.getComputedStyle(screen.getByTestId(AGENT_1)).animation).toBe("")
+            expect(ThoughtBubbles).toHaveBeenLastCalledWith(expect.objectContaining({conversations: null}), undefined)
         })
     })
 
