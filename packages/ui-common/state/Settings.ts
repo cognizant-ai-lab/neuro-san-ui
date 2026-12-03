@@ -32,7 +32,10 @@ type DeepPartial<T> = {
     [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P]
 }
 
-export type LLMProvider = "OpenAI" | "Anthropic" | "Google"
+// "LLM Router" is an LLM router that uses the OpenAI API format, such as LiteLLM or OpenRouter
+export const LLM_PROVIDERS = ["OpenAI", "Anthropic", "Google", "LLM Router"] as const
+
+export type LLMProvider = (typeof LLM_PROVIDERS)[number]
 
 export type LogoSource = "none" | "generic" | "auto"
 
@@ -46,6 +49,9 @@ interface ApiKeyEntry {
 }
 
 type ApiKeys = Partial<Record<LLMProvider, ApiKeyEntry>>
+
+// Endpoint URLs, for providers that have one
+type ApiEndpoints = Partial<Record<LLMProvider, string>>
 
 export type PaletteKey = keyof typeof PALETTES | "brand"
 
@@ -82,6 +88,7 @@ interface Settings {
         readonly enableZenMode: boolean
     }
     readonly apiKeys: ApiKeys
+    readonly apiEndpoints: ApiEndpoints
     readonly externalServices: {
         neuroSanUrl: string | null
     }
@@ -111,7 +118,23 @@ export const LLM_PROVIDER_API_KEY_FIELD = {
     OpenAI: "openai_api_key",
     Anthropic: "anthropic_api_key",
     Google: "google_api_key",
+    // The router and OpenAI keys both go in `openai_api_key`, and a request to neuro-san can only have one, so only
+    // let the user save one of them.
+    "LLM Router": "openai_api_key",
 } as const satisfies Record<LLMProvider, string>
+
+// Which LLM providers need a base URL, and the sly_data field it's sent in. Only the LLM Router has one right now.
+export const LLM_PROVIDER_ENDPOINT_FIELD = {
+    "LLM Router": "openai_api_base",
+} as const satisfies Partial<Record<LLMProvider, string>>
+
+/**
+ * Returns the sly_data field a provider's endpoint URL is sent in, or `undefined` if the provider has no endpoint URL.
+ */
+export const getEndpointField = (provider: LLMProvider): string | undefined => {
+    const endpointFields: Partial<Record<LLMProvider, string>> = LLM_PROVIDER_ENDPOINT_FIELD
+    return endpointFields[provider]
+}
 
 /**
  * Default settings, used on first load and on reset
@@ -143,6 +166,7 @@ export const DEFAULT_SETTINGS: Settings = {
         enableZenMode: true,
     },
     apiKeys: {},
+    apiEndpoints: {},
     externalServices: {
         neuroSanUrl: null,
     },
@@ -233,6 +257,11 @@ export const getApiKey = (apiKeys: ApiKeys, provider: LLMProvider) => {
 
     return isApiKeyValid(entry) ? entry.value : undefined
 }
+
+/**
+ * Returns the saved endpoint URL for a provider, or "" if none is saved.
+ */
+export const getEndpoint = (apiEndpoints: ApiEndpoints, provider: LLMProvider): string => apiEndpoints[provider] ?? ""
 
 /**
  * The hook that lets apps use the store

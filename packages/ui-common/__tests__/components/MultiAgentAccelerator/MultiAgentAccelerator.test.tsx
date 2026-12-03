@@ -19,7 +19,6 @@ import {act, render, screen, waitFor, waitForElementToBeRemoved, within} from "@
 import {userEvent} from "@testing-library/user-event"
 import {SnackbarProvider} from "notistack"
 import {Children, isValidElement, ReactNode, Ref} from "react"
-import * as z from "zod"
 
 import {
     LIST_NETWORKS_RESPONSE,
@@ -51,7 +50,6 @@ import {
     TRIGGER_APP_TOUR_EVENT_NAME,
 } from "../../../components/MultiAgentAccelerator/const"
 import {MultiAgentAccelerator} from "../../../components/MultiAgentAccelerator/MultiAgentAccelerator"
-import {BYOK} from "../../../components/MultiAgentAccelerator/Schema/SlyData"
 import {SidebarProps} from "../../../components/MultiAgentAccelerator/Sidebar/Sidebar"
 import {MAIN_TOUR_STEPS} from "../../../components/MultiAgentAccelerator/Tour/MainTourSteps"
 import {
@@ -70,7 +68,12 @@ import {
 } from "../../../generated/neuro-san/NeuroSanClient"
 import {AnnouncementId, useAnnouncementsStore} from "../../../state/Announcements"
 import {useAgentChatHistoryStore} from "../../../state/ChatHistory"
-import {ByokKeyField, LLM_PROVIDER_API_KEY_FIELD, useSettingsStore} from "../../../state/Settings"
+import {
+    ByokKeyField,
+    LLM_PROVIDER_API_KEY_FIELD,
+    LLM_PROVIDER_ENDPOINT_FIELD,
+    useSettingsStore,
+} from "../../../state/Settings"
 import {TemporaryNetwork, useTempNetworksStore} from "../../../state/TemporaryNetworks"
 import {TourPromptState, useTourStore} from "../../../state/Tour"
 import {cleanUpAgentName} from "../../../utils/AgentName"
@@ -1683,12 +1686,9 @@ describe("MultiAgentAccelerator", () => {
                             },
                         },
                         required: ["llm_config"],
-                    } satisfies z.infer<typeof BYOK>,
+                    },
                 },
             } satisfies FunctionResponse)
-
-            // Validate against schema. Mostly just to "test our test".
-            BYOK.parse((await getAgentFunction(null, null, null)).function?.sly_data_schema)
 
             // Add an existing API key to the store. This represents the key that the user has supplied
             useSettingsStore.getState().updateSettings({
@@ -1717,6 +1717,65 @@ describe("MultiAgentAccelerator", () => {
                 })
             )
         })
+
+        it.each([
+            {
+                case: "an LLM router is saved and the network accepts a URL",
+                schemaFields: [LLM_PROVIDER_API_KEY_FIELD.OpenAI, LLM_PROVIDER_ENDPOINT_FIELD["LLM Router"]],
+                savedProvider: "LLM Router",
+                expectedLlmConfig: {
+                    [LLM_PROVIDER_API_KEY_FIELD["LLM Router"]]: "saved-key",
+                    [LLM_PROVIDER_ENDPOINT_FIELD["LLM Router"]]: "https://router.example.com/v1",
+                },
+            },
+            {
+                case: "an LLM router is saved but the network doesn't accept a URL",
+                schemaFields: [LLM_PROVIDER_API_KEY_FIELD.OpenAI],
+                savedProvider: "LLM Router",
+                expectedLlmConfig: {},
+            },
+            {
+                case: "an OpenAI key is saved",
+                schemaFields: [LLM_PROVIDER_API_KEY_FIELD.OpenAI, LLM_PROVIDER_ENDPOINT_FIELD["LLM Router"]],
+                savedProvider: "OpenAI",
+                expectedLlmConfig: {[LLM_PROVIDER_API_KEY_FIELD.OpenAI]: "saved-key"},
+            },
+        ] as const)(
+            "should send the right llm_config when $case",
+            async ({expectedLlmConfig, savedProvider, schemaFields}) => {
+                vi.mocked(getAgentFunction).mockResolvedValue({
+                    function: {
+                        sly_data_schema: {
+                            type: "object",
+                            properties: {
+                                llm_config: {
+                                    type: "object",
+                                    properties: Object.fromEntries(schemaFields.map((key) => [key, {type: "string"}])),
+                                },
+                            },
+                            required: ["llm_config"],
+                        },
+                    },
+                } satisfies FunctionResponse)
+                useSettingsStore.getState().updateSettings({
+                    apiEndpoints: {"LLM Router": "https://router.example.com/v1"},
+                    apiKeys: {[savedProvider]: {expiresAt: Number.MAX_SAFE_INTEGER, value: "saved-key"}},
+                })
+
+                renderMultiAgentAccelerator()
+                await act(async () => {
+                    setSelectedNetwork(`${TEST_AGENTS_FOLDER}/${TEST_AGENT_MATH_GUY}`)
+                })
+
+                await waitFor(() => {
+                    expect(chatCommonMock).toHaveBeenLastCalledWith(
+                        expect.objectContaining<Partial<ChatCommonProps>>({
+                            extraSlyData: {llm_config: expectedLlmConfig},
+                        })
+                    )
+                })
+            }
+        )
 
         it("passes extraSlyData through to AgentFlow when present", async () => {
             useTempNetworksStore.setState({tempNetworks: [tempNetworkWithDefinition]})
