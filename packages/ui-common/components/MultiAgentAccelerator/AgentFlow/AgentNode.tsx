@@ -434,7 +434,7 @@ export const AgentNode: FC<NodeProps<RFNode<AgentNodeProps>>> = (props: NodeProp
                     component="span"
                     sx={{color: "primary.main", fontSize: "0.7rem", fontWeight: 600}}
                 >
-                    Click or press Enter to edit
+                    Click to edit, or Tab to this node and press Enter.
                 </Typography>
             )}
         </Box>

@@ -971,7 +971,7 @@ describe("AgentFlow", () => {
         // routes Enter on a focused node to the editor. Only Enter, and only when the key target is a node, opens it.
         it.each<KeyboardOpenTestCase>([
             {
-                desc: "open the popup when Enter is pressed on an llm_agent node",
+                desc: "open the popup after tabbing to an llm_agent node and pressing Enter",
                 target: AGENT_1_NODE,
                 key: "Enter",
                 opens: true,
@@ -1004,11 +1004,16 @@ describe("AgentFlow", () => {
                 agentsInNetwork: [{origin: AGENT_1, tools: [], display_as: LLM_AGENT_DISPLAY}],
             })
 
-            pressKeyOnFlowNode(container.querySelector(target), key)
-
+            const element = container.querySelector(target)
             if (opens) {
-                expect(await screen.findByRole("button", {name: SAVE_BUTTON})).toBeInTheDocument()
+                for (let tabCount = 0; tabCount < 10 && document.activeElement !== element; tabCount++) {
+                    await user.tab()
+                }
+                expect(element).toHaveFocus()
+                await user.keyboard("{Enter}")
+                await screen.findByRole("button", {name: SAVE_BUTTON})
             } else {
+                pressKeyOnFlowNode(element, key)
                 expect(screen.queryByRole("button", {name: SAVE_BUTTON})).not.toBeInTheDocument()
             }
         })
