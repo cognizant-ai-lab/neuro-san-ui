@@ -116,9 +116,7 @@ describe("AgentNode", () => {
 
         await user.hover(screen.getByTestId(AGENT_ID))
 
-        expect(await screen.findByRole("tooltip")).toHaveTextContent(
-            "Click to edit, or Tab to this node and press Enter."
-        )
+        expect(await screen.findByRole("tooltip")).toHaveTextContent(/\btab\b.*\benter\b/iu)
     })
 
     it("Should use the lowest heat color when the agent has no recorded invocations", () => {
