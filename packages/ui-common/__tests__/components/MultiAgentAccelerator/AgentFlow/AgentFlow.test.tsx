@@ -1006,7 +1006,7 @@ describe("AgentFlow", () => {
 
             const element = container.querySelector(target)
             if (opens) {
-                for (let tabCount = 0; tabCount < 10 && document.activeElement !== element; tabCount++) {
+                for (let tabCount = 0; tabCount < 10 && document.activeElement !== element; tabCount += 1) {
                     await user.tab()
                 }
                 expect(element).toHaveFocus()
