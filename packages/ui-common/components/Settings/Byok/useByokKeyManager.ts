@@ -114,7 +114,7 @@ const PROVIDER_DEFINITIONS: readonly LLMProviderDefinition[] = [
         idSuffix: "llm-router",
         onTest: isOpenAIKeyValid,
         placeholder: "sk-...",
-        tooltip: "API key for an LLM router that uses the OpenAI API format, such as LiteLLM or OpenRouter.",
+        tooltip: "API key for an LLM router that uses the OpenAI API format, such as LiteLLM, OpenRouter, or Otari.",
         vendor: "LLM Router",
     },
 ]

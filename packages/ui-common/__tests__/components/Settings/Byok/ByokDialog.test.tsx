@@ -87,7 +87,7 @@ describe("ByokDialog", () => {
         {rowTestId: "test-byok-dialog-openai-input", text: "API key for OpenAI."},
         {
             rowTestId: "test-byok-dialog-llm-router-input",
-            text: "API key for an LLM router that uses the OpenAI API format, such as LiteLLM or OpenRouter.",
+            text: "API key for an LLM router that uses the OpenAI API format, such as LiteLLM, OpenRouter, or Otari.",
         },
     ])("explains the key when hovering the info icon: $text", async ({rowTestId, text}) => {
         render(<ByokDialog id="test-byok-dialog" />)
