@@ -77,7 +77,17 @@ export const ByokInputs: FC<ByokInputsProps> = ({
         />
         <Box sx={{display: "flex", flexDirection: "column", alignItems: "center", gap: 1.5, mt: 1, width: "100%"}}>
             {configs.map(
-                ({checkmark, endpointHelperText, hasEndpoint, idSuffix, logo, onTest, placeholder, vendor}) => (
+                ({
+                    checkmark,
+                    endpointHelperText,
+                    hasEndpoint,
+                    idSuffix,
+                    logo,
+                    onTest,
+                    placeholder,
+                    tooltip,
+                    vendor,
+                }) => (
                     <ApiKeyInput
                         checkmark={checkmark}
                         conflictingVendor={getConflictingProvider(vendor, apiKeys)}
@@ -99,7 +109,7 @@ export const ByokInputs: FC<ByokInputsProps> = ({
                         persistedEndpoint={hasEndpoint ? getEndpoint(apiEndpoints, vendor) : undefined}
                         persistedValue={getApiKey(apiKeys, vendor)}
                         placeholder={placeholder}
-                        tooltip={`API key for ${vendor}.`}
+                        tooltip={tooltip}
                         vendor={vendor}
                     />
                 )

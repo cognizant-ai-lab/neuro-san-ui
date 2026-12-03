@@ -77,6 +77,7 @@ interface LLMProviderDefinition {
     readonly idSuffix: string
     readonly onTest: (key: string, endpoint?: string) => Promise<KeyValidationResult>
     readonly placeholder: string
+    readonly tooltip: string
     readonly vendor: LLMProvider
 }
 
@@ -86,6 +87,7 @@ const PROVIDER_DEFINITIONS: readonly LLMProviderDefinition[] = [
         idSuffix: "openai",
         onTest: isOpenAIKeyValid,
         placeholder: "sk-...",
+        tooltip: "API key for OpenAI.",
         vendor: "OpenAI",
     },
     {
@@ -93,6 +95,7 @@ const PROVIDER_DEFINITIONS: readonly LLMProviderDefinition[] = [
         idSuffix: "anthropic",
         onTest: isAnthropicKeyValid,
         placeholder: "sk-ant-...",
+        tooltip: "API key for Anthropic.",
         vendor: "Anthropic",
     },
     {
@@ -100,6 +103,7 @@ const PROVIDER_DEFINITIONS: readonly LLMProviderDefinition[] = [
         idSuffix: "google",
         onTest: isGoogleKeyValid,
         placeholder: "AQ....",
+        tooltip: "API key for Google.",
         vendor: "Google",
     },
     {
@@ -110,6 +114,7 @@ const PROVIDER_DEFINITIONS: readonly LLMProviderDefinition[] = [
         idSuffix: "llm-router",
         onTest: isOpenAIKeyValid,
         placeholder: "sk-...",
+        tooltip: "API key for an LLM router that uses the OpenAI API format, such as LiteLLM or OpenRouter.",
         vendor: "LLM Router",
     },
 ]
@@ -129,6 +134,8 @@ export interface ByokProviderItem {
     readonly onTest: (key: string, endpoint?: string) => Promise<KeyValidationResult>
     /** Input placeholder text. */
     readonly placeholder: string
+    /** Text shown when hovering the info icon. */
+    readonly tooltip: string
     /** LLM provider identifier. */
     readonly vendor: LLMProvider
 }
@@ -231,6 +238,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
                 logo: def.getLogo(darkMode),
                 onTest: def.onTest,
                 placeholder: def.placeholder,
+                tooltip: def.tooltip,
                 vendor: def.vendor,
             })),
         [checkmarks, darkMode]

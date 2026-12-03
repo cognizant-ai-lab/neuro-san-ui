@@ -83,6 +83,20 @@ describe("ByokDialog", () => {
         expect(screen.getByTestId("test-byok-dialog-anthropic-input")).toBeInTheDocument()
     })
 
+    it.each([
+        {rowTestId: "test-byok-dialog-openai-input", text: "API key for OpenAI."},
+        {
+            rowTestId: "test-byok-dialog-llm-router-input",
+            text: "API key for an LLM router that uses the OpenAI API format, such as LiteLLM or OpenRouter.",
+        },
+    ])("explains the key when hovering the info icon: $text", async ({rowTestId, text}) => {
+        render(<ByokDialog id="test-byok-dialog" />)
+
+        await user.hover(within(screen.getByTestId(rowTestId)).getByLabelText("setting information"))
+
+        expect(await screen.findByRole("tooltip")).toHaveTextContent(text)
+    })
+
     it("allows user to input and save API keys", async () => {
         global.fetch = mockFetch({}, true)
 
