@@ -16,6 +16,7 @@ limitations under the License.
 
 import {createTheme, hexToRgb} from "@mui/material/styles"
 import {render, screen} from "@testing-library/react"
+import {userEvent} from "@testing-library/user-event"
 import {NodeProps, Node as RFNode} from "@xyflow/react"
 import {CSSProperties} from "react"
 
@@ -107,6 +108,17 @@ describe("AgentNode", () => {
 
         // Inactive node should not have animation
         expect(style.animation).toBe("")
+    })
+
+    it("explains how to focus an editable node before pressing Enter", async () => {
+        const user = userEvent.setup()
+        renderAgentNode({isEditable: true})
+
+        await user.hover(screen.getByTestId(AGENT_ID))
+
+        expect(await screen.findByRole("tooltip")).toHaveTextContent(
+            "Click to edit, or Tab to this node and press Enter."
+        )
     })
 
     it("Should use the lowest heat color when the agent has no recorded invocations", () => {
