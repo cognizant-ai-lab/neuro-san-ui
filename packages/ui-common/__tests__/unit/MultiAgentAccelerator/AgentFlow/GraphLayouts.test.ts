@@ -32,6 +32,10 @@ import {
 import {DEFAULT_FRONTMAN_X_POS, DEFAULT_FRONTMAN_Y_POS} from "../../../../components/MultiAgentAccelerator/const"
 import {ChatMessageType, ConnectivityInfo} from "../../../../generated/neuro-san/NeuroSanClient"
 
+const ACTIVE_COLOR = "#00ff00"
+// Five colors, so heat 0, 0.25, 0.5, 0.75 and 1 each get their own
+const PALETTE = ["#000000", "#111111", "#222222", "#333333", "#444444"]
+
 const defaultLayoutParams: LayoutOptions = {
     agentCounts: new Map(),
     agentIconSuggestions: undefined,
@@ -40,6 +44,7 @@ const defaultLayoutParams: LayoutOptions = {
     isAgentNetworkDesignerMode: false,
     isAwaitingLlm: false,
     isTemporaryNetwork: false,
+    nodeColors: {active: ACTIVE_COLOR, palette: PALETTE},
     useNativeNames: false,
 }
 
@@ -324,9 +329,67 @@ describe("GraphLayouts", () => {
             expect(native.nodes.map((node) => node.data.agentName)).toEqual(["front_man", "sub_agent"])
             expect(cleaned.nodes.map((node) => node.data.agentName)).not.toEqual(["front_man", "sub_agent"])
 
-            // The conversations getter hands back the live conversations it was given
-            expect(native.nodes[0].data.getConversations()).toBe(conversations)
-            expect(cleaned.nodes[0].data.getConversations()).toEqual([])
+            // Only the Frontman takes part in the conversation, and only where there is one
+            expect(native.nodes.map((node) => node.data.isActive)).toEqual([true, false])
+            expect(cleaned.nodes.map((node) => node.data.isActive)).toEqual([false, false])
+        })
+
+        it.each([
+            {layoutFunction: layoutRadial, name: "radial"},
+            {layoutFunction: layoutLinear, name: "linear"},
+        ])("$name layout hides the handles while awaiting the LLM", ({layoutFunction}) => {
+            const showHandlesFor = (isAwaitingLlm: boolean) =>
+                layoutFunction({...defaultLayoutParams, agentsInNetwork: network, isAwaitingLlm}).nodes.map(
+                    (node) => node.data.showHandles
+                )
+
+            expect(showHandlesFor(false)).toEqual([true, true])
+            expect(showHandlesFor(true)).toEqual([false, false])
+        })
+
+        it.each([
+            {layoutFunction: layoutRadial, name: "radial"},
+            {layoutFunction: layoutLinear, name: "linear"},
+        ])("$name layout colors each agent", ({layoutFunction}) => {
+            const colorsFor = (options: Partial<LayoutOptions>) =>
+                layoutFunction({...defaultLayoutParams, agentsInNetwork: network, ...options}).nodes.map(
+                    ({data: {backgroundColor, callCount}}) => ({backgroundColor, callCount})
+                )
+
+            // By depth without call counts
+            expect(colorsFor({agentCounts: undefined})).toEqual([
+                {backgroundColor: PALETTE[0], callCount: undefined},
+                {backgroundColor: PALETTE[1], callCount: undefined},
+            ])
+            // By calls relative to the busiest agent's
+            expect(
+                colorsFor({
+                    agentCounts: new Map([
+                        ["front_man", 4],
+                        ["sub_agent", 1],
+                    ]),
+                })
+            ).toEqual([
+                {backgroundColor: PALETTE[4], callCount: 4},
+                {backgroundColor: PALETTE[1], callCount: 1},
+            ])
+            // Agents never called, and a run with no calls yet, get the coolest color
+            expect(colorsFor({agentCounts: new Map([["front_man", 2]])})).toEqual([
+                {backgroundColor: PALETTE[4], callCount: 2},
+                {backgroundColor: PALETTE[0], callCount: 0},
+            ])
+            expect(colorsFor({agentCounts: new Map()})).toEqual([
+                {backgroundColor: PALETTE[0], callCount: 0},
+                {backgroundColor: PALETTE[0], callCount: 0},
+            ])
+            // Active agents get the active color, whatever their calls
+            const conversations = [
+                {agents: new Set(["sub_agent"]), id: "c1", startedAt: new Date(), type: ChatMessageType.AI},
+            ]
+            expect(colorsFor({agentCounts: new Map([["sub_agent", 1]]), currentConversations: conversations})).toEqual([
+                {backgroundColor: PALETTE[0], callCount: 0},
+                {backgroundColor: ACTIVE_COLOR, callCount: 1},
+            ])
         })
 
         it.each([

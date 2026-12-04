@@ -281,38 +281,29 @@ export const AgentFlow: FC<AgentFlowProps> = ({
     const isHeatmap = graphColoringOption === "heatmap"
 
     const palette = usePalette()
+    const agentNodeColor = useSettingsStore((state) => state.settings.appearance.agentNodeColor)
 
     // Create the flow layout depending on user preference
     // Memoize layoutResult so it only recalculates when relevant data changes
     const layoutResult: LayoutResult = useMemo(() => {
-        if (agentsInNetwork.length > 0) {
-            return layout === "linear"
-                ? layoutLinear({
-                      agentCounts: isHeatmap ? agentCounts : undefined,
-                      agentIconSuggestions,
-                      agentsInNetwork,
-                      currentConversations,
-                      isAgentNetworkDesignerMode,
-                      isAwaitingLlm,
-                      isTemporaryNetwork,
-                      useNativeNames,
-                  })
-                : layoutRadial({
-                      agentCounts: isHeatmap ? agentCounts : undefined,
-                      agentIconSuggestions,
-                      agentsInNetwork,
-                      currentConversations,
-                      isAgentNetworkDesignerMode,
-                      isAwaitingLlm,
-                      isTemporaryNetwork,
-                      useNativeNames,
-                  })
-        } else {
-            return {nodes: [], edges: []}
-        }
+        if (agentsInNetwork.length === 0) return {nodes: [], edges: []}
+
+        const layoutFunction = layout === "linear" ? layoutLinear : layoutRadial
+        return layoutFunction({
+            agentCounts: isHeatmap ? agentCounts : undefined,
+            agentIconSuggestions,
+            agentsInNetwork,
+            currentConversations,
+            isAgentNetworkDesignerMode,
+            isAwaitingLlm,
+            isTemporaryNetwork,
+            nodeColors: {active: agentNodeColor, palette},
+            useNativeNames,
+        })
     }, [
         agentCounts,
         agentIconSuggestions,
+        agentNodeColor,
         agentsInNetwork,
         currentConversations,
         isAgentNetworkDesignerMode,
@@ -320,6 +311,7 @@ export const AgentFlow: FC<AgentFlowProps> = ({
         isHeatmap,
         isTemporaryNetwork,
         layout,
+        palette,
         useNativeNames,
     ])
 
