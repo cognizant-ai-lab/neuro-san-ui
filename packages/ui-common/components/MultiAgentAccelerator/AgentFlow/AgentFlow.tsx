@@ -16,11 +16,9 @@ limitations under the License.
 
 import AdjustRoundedIcon from "@mui/icons-material/AdjustRounded"
 import ChatBubbleOutlinedIcon from "@mui/icons-material/ChatBubbleOutlined"
-import EditIcon from "@mui/icons-material/Edit"
 import HubOutlinedIcon from "@mui/icons-material/HubOutlined"
 import ScatterPlotOutlinedIcon from "@mui/icons-material/ScatterPlotOutlined"
 import Box from "@mui/material/Box"
-import Button from "@mui/material/Button"
 import {alpha, useTheme} from "@mui/material/styles"
 import ToggleButton from "@mui/material/ToggleButton"
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup"
@@ -73,7 +71,6 @@ import {
 import {getZIndex} from "../../../utils/zIndexLayers"
 import {AgentNodeEditor} from "../Editor/AgentNodeEditor"
 import {NetworkEditorDock} from "../Editor/NetworkEditorDock"
-import {PublishButton} from "../Publish/PublishButton"
 import {isEditableAgent} from "../TemporaryNetworks"
 import {ThoughtBubbles} from "../ThoughtBubbles/ThoughtBubbles"
 
@@ -607,11 +604,6 @@ export const AgentFlow: FC<AgentFlowProps> = ({
     const getHud = () => {
         if (!networkDisplayName) return null
 
-        const isPublishingSetUp = enablePublishing && Boolean(publishServerUrl)
-        const hoconToPublish = currentTempNetwork?.networkHocon
-        const showPublishButton =
-            isPublishingSetUp && !isAgentNetworkDesignerMode && currentTempNetwork?.agentNetworkName && hoconToPublish
-
         let hudStatus: NetworkHudStatus = "idle"
         if (isAwaitingLlm) {
             hudStatus = currentConversations?.length ? "streaming" : "thinking"
@@ -622,34 +614,14 @@ export const AgentFlow: FC<AgentFlowProps> = ({
                 agentCount={agentsInNetwork?.length ?? 0}
                 centerOffset={safeCenterOffset}
                 id={id}
+                isEditingNetwork={isEditingNetwork}
+                isPublishingAvailable={enablePublishing && Boolean(publishServerUrl) && !isAgentNetworkDesignerMode}
                 networkDisplayName={networkDisplayName}
+                onEditNetwork={() => setIsEditingNetwork(true)}
                 status={hudStatus}
+                tempNetwork={currentTempNetwork}
                 top={safeTop + FLOATING_GAP}
-            >
-                {isTemporaryNetwork && !isEditingNetwork && !isAwaitingLlm && (
-                    <Button
-                        id={`${id}-enter-edit-mode-btn`}
-                        variant="contained"
-                        size="small"
-                        onClick={() => setIsEditingNetwork(true)}
-                        startIcon={<EditIcon />}
-                        sx={{borderRadius: 999, pointerEvents: "auto"}}
-                    >
-                        Edit
-                    </Button>
-                )}
-                {showPublishButton && (
-                    <Box sx={{pointerEvents: "auto"}}>
-                        <PublishButton
-                            displayName={networkDisplayName}
-                            hocon={hoconToPublish}
-                            id={`${id}-publish-button`}
-                            networkId={currentTempNetwork.agentInfo.agent_name}
-                            networkName={currentTempNetwork.agentNetworkName}
-                        />
-                    </Box>
-                )}
-            </NetworkHud>
+            />
         )
     }
 

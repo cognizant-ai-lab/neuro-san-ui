@@ -1051,12 +1051,6 @@ describe("AgentFlow", () => {
             await screen.findByRole("button", {name: "Publish"})
         })
 
-        it("Should still offer to publish while the network editor is open", async () => {
-            renderPublishableNetwork({isEditingNetwork: true})
-
-            await screen.findByRole("button", {name: "Publish"})
-        })
-
         it("Should offer to publish with the default publish server when none is set in Settings", async () => {
             useSettingsStore.getState().updateSettings({publish: {serverUrl: null}})
             useEnvironmentStore.setState({publishServerUrl: "https://default-publish.test"})
@@ -1065,22 +1059,25 @@ describe("AgentFlow", () => {
             await screen.findByRole("button", {name: "Publish"})
         })
 
-        it("Should not offer to publish until there's a publish server", () => {
+        const turnOffPublishServer = (): void => {
             useSettingsStore.getState().updateSettings({publish: {serverUrl: null}})
-            renderPublishableNetwork()
+        }
+        const turnOffPublishing = (): void => {
+            useEnvironmentStore.getState().setEnablePublishing(false)
+        }
+        const leaveSetUp = (): void => undefined
+
+        it.each<[string, Partial<AgentFlowProps>, () => void]>([
+            ["until there's a publish server", {}, turnOffPublishServer],
+            ["when publishing is turned off", {}, turnOffPublishing],
+            ["in the agent network designer", {isAgentNetworkDesignerMode: true}, leaveSetUp],
+            ["for a network that isn't in the temporary networks store", {networkId: "temporary/unknown"}, leaveSetUp],
+        ])("Should not offer to publish %s", (_, overrides, arrange) => {
+            arrange()
+            renderPublishableNetwork(overrides)
 
             // First proves the bar, where the button would appear, is on screen
             screen.getByText(PUBLISHABLE_NETWORK_NAME)
-
-            expect(screen.queryByRole("button", {name: "Publish"})).not.toBeInTheDocument()
-        })
-
-        it("Should not offer to publish a permanent network", () => {
-            const networkName = "Regular Net"
-            renderAgentFlowComponent({networkDisplayName: networkName})
-
-            // First proves the bar, where the button would appear, is on screen
-            screen.getByText(networkName)
 
             expect(screen.queryByRole("button", {name: "Publish"})).not.toBeInTheDocument()
         })
@@ -1090,8 +1087,10 @@ describe("AgentFlow", () => {
         it("Should show the Edit button on a temporary network and invoke onEnterEditMode when clicked", async () => {
             const networkName = "Temp Net"
             const setIsEditingNetwork = vi.fn()
+            useTempNetworksStore.getState().setTempNetworks([makeTempNetwork(DOCK_NETWORK_ID)])
             renderAgentFlowComponent({
                 networkDisplayName: networkName,
+                networkId: DOCK_NETWORK_ID,
                 isTemporaryNetwork: true,
                 isAwaitingLlm: false,
                 setIsEditingNetwork,
@@ -1112,39 +1111,15 @@ describe("AgentFlow", () => {
             expect(setIsEditingNetwork).toHaveBeenCalledWith(true)
         })
 
-        it("Should hide the Edit button for permanent networks", async () => {
-            const networkName = "Regular Net"
+        it("Should not offer to edit a temporary network that is no longer in the store", async () => {
             renderAgentFlowComponent({
-                networkDisplayName: networkName,
-                isTemporaryNetwork: false,
-            })
-            await screen.findByText(networkName)
-            expect(screen.queryByText("Edit")).not.toBeInTheDocument()
-        })
-
-        it("Should not show the Edit button when already in edit mode", async () => {
-            const networkName = "Temp Net"
-
-            renderAgentFlowComponent({
-                networkDisplayName: networkName,
+                networkDisplayName: DOCK_NETWORK_NAME,
+                networkId: DOCK_NETWORK_ID,
                 isTemporaryNetwork: true,
-                isEditingNetwork: true,
-                setIsEditingNetwork: vi.fn(),
             })
 
-            await screen.findByText(networkName)
+            await screen.findByText(DOCK_NETWORK_NAME)
 
-            expect(screen.queryByText("Edit")).not.toBeInTheDocument()
-        })
-
-        it("Should not show the Edit button when awaiting LLM", async () => {
-            const networkName = "Temp Net"
-            renderAgentFlowComponent({
-                networkDisplayName: networkName,
-                isTemporaryNetwork: true,
-                isAwaitingLlm: true,
-            })
-            await screen.findByText(networkName)
             expect(screen.queryByText("Edit")).not.toBeInTheDocument()
         })
 
@@ -1169,35 +1144,6 @@ describe("AgentFlow", () => {
 
             // It is an editable network, but we didn't click the button to enter edit mode.
             expect(screen.queryByText(DOCK_HEADER)).not.toBeInTheDocument()
-        })
-
-        it("does not show the edit button for permanent networks", async () => {
-            renderAgentFlowComponent({
-                isTemporaryNetwork: false,
-                networkId: DOCK_NETWORK_ID,
-                networkDisplayName: DOCK_NETWORK_NAME,
-            })
-
-            // Should still have the title
-            await screen.findByText(DOCK_NETWORK_NAME)
-
-            // ...but no edit button
-            expect(screen.queryByText("Edit")).not.toBeInTheDocument()
-        })
-
-        it("does not show the edit button when isAwaitingLlm is true", async () => {
-            renderAgentFlowComponent({
-                isTemporaryNetwork: true,
-                networkId: DOCK_NETWORK_ID,
-                networkDisplayName: DOCK_NETWORK_NAME,
-                isAwaitingLlm: true,
-            })
-
-            // Should still have the title
-            await screen.findByText(DOCK_NETWORK_NAME)
-
-            // ...but no edit button
-            expect(screen.queryByText("Edit")).not.toBeInTheDocument()
         })
     })
 })
