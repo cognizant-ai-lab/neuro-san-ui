@@ -29,7 +29,7 @@ const renderLegend = (overrides: Partial<LegendProps> = {}) =>
             agentCount={3}
             coloringOption="depth"
             id={LEGEND_ID}
-            maxDepth={2}
+            levelCount={2}
             onColoringOptionChange={vi.fn()}
             palette={PALETTE}
             {...overrides}
@@ -55,8 +55,8 @@ describe("Legend", () => {
         ["one dot per depth level", "depth", 2, ["0", "1"]],
         ["no more depth dots than there are colors", "depth", 9, ["0", "1", "2", "3"]],
         ["the whole palette for the heatmap", "heatmap", 2, ["0", "1", "2", "3"]],
-    ] as const)("shows %s", (_, coloringOption, maxDepth, expectedDots) => {
-        renderLegend({coloringOption, maxDepth})
+    ] as const)("shows %s", (_, coloringOption, levelCount, expectedDots) => {
+        renderLegend({coloringOption, levelCount})
 
         expect(getDotLabels()).toEqual(expectedDots)
     })

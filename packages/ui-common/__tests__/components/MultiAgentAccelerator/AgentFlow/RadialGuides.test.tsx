@@ -37,7 +37,7 @@ const renderGuides = (overrides: Partial<RadialGuidesProps> = {}, transform: Tra
                 id="flow"
                 isEnabled={true}
                 layout="radial"
-                maxDepth={3}
+                levelCount={3}
                 {...overrides}
             />
         </ReactFlowProvider>
@@ -49,16 +49,17 @@ const getRingRadii = (container: HTMLElement) =>
 describe("RadialGuides", () => {
     withStrictMocks()
 
-    it("draws one ring per depth level around the Frontman", () => {
-        const {container} = renderGuides({maxDepth: 3})
+    it("draws a ring through each depth level that has agents, and none beyond the deepest", () => {
+        // Levels 0 (Frontman), 1 and 2
+        const {container} = renderGuides({levelCount: 3})
 
-        expect(getRingRadii(container)).toEqual([1, 2, 3].map((level) => BASE_RADIUS + level * LEVEL_SPACING))
+        expect(getRingRadii(container)).toEqual([1, 2].map((depth) => BASE_RADIUS + depth * LEVEL_SPACING))
     })
 
     it.each([
         ["when turned off", {isEnabled: false}],
         ["in the linear layout", {layout: "linear"}],
-        ["for a Frontman-only network", {maxDepth: 1}],
+        ["for a Frontman-only network", {levelCount: 1}],
     ] as const)("draws nothing %s", (_, overrides) => {
         const {container} = renderGuides(overrides)
 
