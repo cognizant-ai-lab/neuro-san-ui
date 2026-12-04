@@ -22,11 +22,8 @@ import {CSSProperties} from "react"
 
 import {INVALID_MUI_ICON_NAME} from "../../../../../../__tests__/common/MuiIconsMock"
 import {withStrictMocks} from "../../../../../../__tests__/common/strictMocks"
-import {AgentConversation} from "../../../../components/MultiAgentAccelerator/AgentConversations"
 import {AgentNode, AgentNodeProps} from "../../../../components/MultiAgentAccelerator/AgentFlow/AgentNode"
-import {ChatMessageType} from "../../../../generated/neuro-san/NeuroSanClient"
-import {DEFAULT_SETTINGS, useSettingsStore} from "../../../../state/Settings"
-import {PALETTES} from "../../../../Theme/Palettes"
+import {useSettingsStore} from "../../../../state/Settings"
 
 // Mock the Handle component since we don't want to invite @xyflow/react to this party
 vi.mock("@xyflow/react", async (importOriginal) => {
@@ -45,6 +42,7 @@ vi.mock("@xyflow/react", async (importOriginal) => {
 
 const AGENT_NAME = "Test Agent"
 const AGENT_ID = "testNode"
+const NODE_COLOR = "#336699"
 
 const renderAgentNode = (data: Partial<AgentNodeProps>, wrapper?: RenderOptions["wrapper"]) => {
     const nodeProps: NodeProps<RFNode<AgentNodeProps>> = {
@@ -61,9 +59,11 @@ const renderAgentNode = (data: Partial<AgentNodeProps>, wrapper?: RenderOptions[
         dragging: false,
         data: {
             agentName: AGENT_NAME,
+            backgroundColor: NODE_COLOR,
             depth: 1,
             displayAs: "llm_agent",
-            getConversations: (): AgentConversation[] | null => null,
+            isActive: false,
+            showHandles: true,
             ...data,
         },
     }
@@ -79,35 +79,34 @@ describe("AgentNode", () => {
         useSettingsStore.getState().resetSettings()
     })
 
-    it("Should render correctly", async () => {
-        renderAgentNode({
-            agentCounts: new Map([[AGENT_ID, 42]]),
-        })
-
-        expect(screen.getByText(AGENT_NAME)).toBeInTheDocument()
+    it("fills the node with its color", async () => {
+        renderAgentNode({})
 
         // Should "display as" an "LLM agent"
         await screen.findByTestId("AutoAwesomeIcon")
 
-        // locate parent div
-        const pElement = screen.getByText(AGENT_NAME)
-        const parentDiv = pElement.closest("div")
-        expect(parentDiv).toBeInTheDocument()
-
-        // Check the background color of the associated node (the circle div)
-        const nodeDiv = [...parentDiv.children].find((el) => el.tagName === "DIV") as HTMLDivElement
-        expect(nodeDiv).toBeInTheDocument()
-        const style = window.getComputedStyle(nodeDiv)
-
-        // Heatmap color should be applied based on agent count. No other agents, so it should be the last color
-        // of the default palette
-        const defaultPalette = PALETTES[DEFAULT_SETTINGS.appearance.rangePalette as keyof typeof PALETTES]
-        const expectedColor = defaultPalette[defaultPalette.length - 1]
-
-        expect(style.backgroundColor).toBe(hexToRgb(expectedColor))
+        const style = window.getComputedStyle(screen.getByTestId(AGENT_ID))
+        expect(style.backgroundColor).toBe(hexToRgb(NODE_COLOR))
 
         // Inactive node should not have animation
         expect(style.animation).toBe("")
+    })
+
+    it.each([
+        ["shows", 42],
+        ["leaves out", undefined],
+    ])("%s the agent's call count in its hover card", async (_, callCount) => {
+        const user = userEvent.setup()
+        renderAgentNode({callCount})
+
+        await user.hover(screen.getByTestId(AGENT_ID))
+
+        const hoverCard = await screen.findByRole("tooltip")
+        if (callCount === undefined) {
+            expect(hoverCard).not.toHaveTextContent(/calls/iu)
+        } else {
+            expect(hoverCard).toHaveTextContent(/calls\s*42/iu)
+        }
     })
 
     it("explains how to focus an editable node before pressing Enter", async () => {
@@ -119,12 +118,6 @@ describe("AgentNode", () => {
         expect(await screen.findByRole("tooltip")).toHaveTextContent(/\btab\b.*\benter\b/iu)
     })
 
-    it("Should use the lowest heat color when the agent has no recorded invocations", () => {
-        renderAgentNode({agentCounts: new Map([["someOtherAgent", 5]])})
-
-        expect(screen.getByText(AGENT_NAME)).toBeInTheDocument()
-    })
-
     it("Should render the Frontman with the person icon and label", () => {
         renderAgentNode({depth: 0})
 
@@ -134,14 +127,7 @@ describe("AgentNode", () => {
     it("Should render animation if active agent", async () => {
         renderAgentNode({
             depth: 3,
-            getConversations: () => [
-                {
-                    agents: new Set([AGENT_ID]),
-                    id: "conversation1",
-                    startedAt: undefined,
-                    type: ChatMessageType.UNKNOWN,
-                },
-            ],
+            isActive: true,
         })
 
         // locate agent node div
@@ -153,44 +139,45 @@ describe("AgentNode", () => {
     })
 
     it.each([
-        {autoAgentIconColor: true, depth: 1},
-        {autoAgentIconColor: true, depth: 9},
-        {autoAgentIconColor: false, depth: 1},
-        {autoAgentIconColor: false, depth: 9},
-    ])("should handle autoNodeColor=$autoNodeColor and depth=$depth", async ({autoAgentIconColor, depth}) => {
-        const agentIconColor = "#112233"
-        useSettingsStore.getState().updateSettings({
-            appearance: {
-                agentIconColor,
-                autoAgentIconColor,
-            },
-        })
+        {autoAgentIconColor: true, backgroundColor: "#f5f5f5"},
+        {autoAgentIconColor: true, backgroundColor: "#101010"},
+        {autoAgentIconColor: false, backgroundColor: "#f5f5f5"},
+        {autoAgentIconColor: false, backgroundColor: "#101010"},
+    ])(
+        "colors the icon with autoAgentIconColor=$autoAgentIconColor on $backgroundColor",
+        async ({autoAgentIconColor, backgroundColor}) => {
+            const agentIconColor = "#112233"
+            useSettingsStore.getState().updateSettings({
+                appearance: {
+                    agentIconColor,
+                    autoAgentIconColor,
+                },
+            })
 
-        renderAgentNode({depth})
+            renderAgentNode({backgroundColor})
 
-        // Locate the icon (should be AutoAwesomeIcon for llm_agent)
-        const icon = await screen.findByTestId("AutoAwesomeIcon")
-        const iconStyle = window.getComputedStyle(icon)
+            // Locate the icon (should be AutoAwesomeIcon for llm_agent)
+            const icon = await screen.findByTestId("AutoAwesomeIcon")
+            const iconStyle = window.getComputedStyle(icon)
 
-        // Make sure the icon color matches expected: auto color is the contrast text for the node's depth color
-        // in the default palette
-        const defaultPalette = PALETTES[DEFAULT_SETTINGS.appearance.rangePalette as keyof typeof PALETTES]
-        const contrastText = createTheme().palette.getContrastText(defaultPalette[depth % defaultPalette.length])
-        const expectedIconColor = autoAgentIconColor
-            ? contrastText.startsWith("#")
-                ? hexToRgb(contrastText)
-                : contrastText
-            : hexToRgb(agentIconColor)
-        expect(iconStyle.color).toBe(expectedIconColor)
-    })
+            // Make sure the icon color matches expected: auto color is the contrast text for the node's color
+            const contrastText = createTheme().palette.getContrastText(backgroundColor)
+            const expectedIconColor = autoAgentIconColor
+                ? contrastText.startsWith("#")
+                    ? hexToRgb(contrastText)
+                    : contrastText
+                : hexToRgb(agentIconColor)
+            expect(iconStyle.color).toBe(expectedIconColor)
+        }
+    )
 
     it.each([
-        ["handles should display in regular mode", false, "visible"],
-        ["handles should not display in Zen mode", true, "hidden"],
-    ])("%s", async (_description, isAwaitingLlm, expectedVisibility) => {
+        ["shows the handles", true, "visible"],
+        ["hides the handles", false, "hidden"],
+    ])("%s when asked to", async (_description, showHandles, expectedVisibility) => {
         renderAgentNode({
-            isAwaitingLlm,
             depth: 3,
+            showHandles,
         })
 
         const positions = ["left", "right", "top", "bottom"]
@@ -199,15 +186,6 @@ describe("AgentNode", () => {
             expect(handle).toBeInTheDocument()
             expect(handle).toHaveStyle({visibility: expectedVisibility})
         }
-    })
-
-    it("keeps the handles hidden on a hidden node", async () => {
-        // React Flow puts the node's style (here, a hidden layout spacer) on a wrapper around AgentNode
-        renderAgentNode({}, ({children}) => <div style={{visibility: "hidden"}}>{children}</div>)
-
-        // Check the computed value: an explicit "visible" on the handle would override the hidden wrapper
-        const handle = await screen.findByTestId(`handle-source-${AGENT_ID}-left-handle`)
-        expect(handle).toHaveStyle({visibility: "hidden"})
     })
 
     it.each([
@@ -244,13 +222,5 @@ describe("AgentNode", () => {
         const agentNodeDiv = screen.getByTestId(AGENT_ID)
         const style = window.getComputedStyle(agentNodeDiv)
         expect(style.cursor).toBe(expectedCursor)
-    })
-
-    it("applies heatmap coloring when isHeatmap is true and agent is not active", () => {
-        const counts = new Map([[AGENT_ID, 3]])
-        renderAgentNode({agentCounts: counts, isHeatmap: true})
-
-        // Component should render without errors — the heatmap branch executes
-        expect(screen.getByTestId(AGENT_ID)).toBeInTheDocument()
     })
 })

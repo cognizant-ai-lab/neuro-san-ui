@@ -55,6 +55,43 @@ const areInSameConversation = (
         .some((conversation) => conversation.agents.has(sourceAgent) && conversation.agents.has(targetAgent))
 }
 
+// An agent is active while it takes part in any current conversation
+const isInConversation = (conversations: AgentConversation[] | null, agentId: string): boolean =>
+    conversations?.some((conversation) => conversation.agents.has(agentId)) ?? false
+
+/** Colors for the agent nodes: one for the active agents, and a palette for coloring by depth or heat */
+type NodeColors = {
+    readonly active: string
+    readonly palette: readonly string[]
+}
+
+/**
+ * Returns each agent's fill color and call count. Active agents get the active color. With call counts (heatmap
+ * coloring), the others are colored by their calls relative to the busiest agent's; without, by their depth.
+ */
+const getNodeColoring = (
+    {active, palette}: NodeColors,
+    agentCounts?: ReadonlyMap<string, number>
+): ((agentId: string, depth: number, isActive: boolean) => Pick<AgentNodeProps, "backgroundColor" | "callCount">) => {
+    const maxCount = agentCounts ? Math.max(0, ...agentCounts.values()) : 0
+
+    return (agentId, depth, isActive) => {
+        const callCount = agentCounts ? (agentCounts.get(agentId) ?? 0) : undefined
+        const heat = maxCount > 0 ? callCount / maxCount : 0
+
+        let backgroundColor: string
+        if (isActive) {
+            backgroundColor = active
+        } else if (callCount === undefined) {
+            backgroundColor = palette[depth % palette.length]
+        } else {
+            backgroundColor = palette[Math.floor(heat * (palette.length - 1))]
+        }
+
+        return {backgroundColor, callCount}
+    }
+}
+
 // #region: Constants
 
 // Name for custom node
@@ -111,7 +148,9 @@ const isNodeEditable = (displayAs: string | undefined, isTemporaryNetwork: boole
 
 /** * Shared options for graph layout functions. */
 export type LayoutOptions = {
-    readonly agentCounts: Map<string, number>
+    /** How many times each agent was called. Omit when not coloring by heatmap. */
+    readonly agentCounts?: Map<string, number>
+    readonly nodeColors: NodeColors
     readonly agentIconSuggestions?: AgentIconSuggestions | null
     readonly agentsInNetwork: ConnectivityInfo[]
     readonly currentConversations: AgentConversation[] | null
@@ -129,10 +168,12 @@ export const layoutRadial = ({
     isAgentNetworkDesignerMode,
     isAwaitingLlm,
     isTemporaryNetwork = false,
+    nodeColors,
     useNativeNames,
 }: LayoutOptions): LayoutResult => {
     const nodesInNetwork: RFNode<AgentNodeProps>[] = []
     const edgesInNetwork: Edge[] = []
+    const colorNode = getNodeColoring(nodeColors, agentCounts)
 
     // Compute depth of each node using breadth-first traversal
     const nodeDepths = new Map<string, number>()
@@ -228,17 +269,19 @@ export const layoutRadial = ({
                 }
             }
 
+            // Current conversations are cleared at the end of a network run
+            const isActive = isInConversation(currentConversations, nodeId)
+
             nodesInNetwork.push({
                 id: nodeId,
                 type: AGENT_NODE_TYPE_NAME,
                 data: {
-                    agentCounts,
+                    ...colorNode(nodeId, depth, isActive),
                     agentName: useNativeNames ? nodeId : cleanUpAgentName(nodeId),
                     depth,
                     displayAs,
-                    // Use current conversations for node highlighting (cleared at end)
-                    getConversations: () => currentConversations,
-                    isAwaitingLlm,
+                    isActive,
+                    showHandles: !isAwaitingLlm,
                     agentIconSuggestion: agentIconSuggestions?.[nodeId],
                     isEditable: isNodeEditable(displayAs, isTemporaryNetwork),
                 },
@@ -268,10 +311,12 @@ export const layoutLinear = ({
     isAgentNetworkDesignerMode,
     isAwaitingLlm,
     isTemporaryNetwork = false,
+    nodeColors,
     useNativeNames,
 }: LayoutOptions): LayoutResult => {
     const nodesInNetwork: RFNode<AgentNodeProps>[] = []
     const edgesInNetwork: Edge[] = []
+    const colorNode = getNodeColoring(nodeColors, agentCounts)
 
     // Do these calculations outside the loop for efficiency
     const parentAgents = getParentAgents(agentsInNetwork)
@@ -285,13 +330,14 @@ export const layoutLinear = ({
             id: nodeId,
             type: AGENT_NODE_TYPE_NAME,
             data: {
-                agentCounts,
                 agentName: useNativeNames ? nodeId : cleanUpAgentName(nodeId),
                 displayAs,
-                // Use current conversations for node highlighting (cleared at end)
-                getConversations: () => currentConversations,
-                isAwaitingLlm,
-                depth: undefined, // Depth will be computed later,
+                // Current conversations are cleared at the end of a network run
+                isActive: isInConversation(currentConversations, nodeId),
+                showHandles: !isAwaitingLlm,
+                // Depth, and the colors that depend on it, are computed later
+                backgroundColor: undefined,
+                depth: undefined,
                 agentIconSuggestion: agentIconSuggestions?.[nodeId],
                 isEditable: isNodeEditable(displayAs, isTemporaryNetwork),
             },
@@ -365,9 +411,11 @@ export const layoutLinear = ({
 
         // Depth is index of x position in xPositions array
         // Create a new data object with updated depth
+        const depth = xPositions.indexOf(nodeWithPosition.x)
         node.data = {
             ...node.data,
-            depth: xPositions.indexOf(nodeWithPosition.x),
+            ...colorNode(node.id, depth, node.data.isActive),
+            depth,
         }
     })
 
