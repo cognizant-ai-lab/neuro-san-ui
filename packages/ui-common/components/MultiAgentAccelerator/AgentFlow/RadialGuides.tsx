@@ -27,8 +27,8 @@ export interface RadialGuidesProps {
     /** Whether the user has turned radial guides on */
     readonly isEnabled: boolean
     readonly layout: Layout
-    /** Number of depth levels in the network */
-    readonly maxDepth: number
+    /** Number of depth levels in the network, counting the Frontman's level 0 */
+    readonly levelCount: number
 }
 
 // Guides are centered on the Frontman node
@@ -36,20 +36,21 @@ const CENTER_X = DEFAULT_FRONTMAN_X_POS + NODE_WIDTH / 2
 const CENTER_Y = DEFAULT_FRONTMAN_Y_POS + NODE_HEIGHT / 2
 
 /**
- * Dashed rings around the Frontman, one per depth level, to guide the eye in the radial layout. Shown only when
- * enabled, in the radial layout, for a network deeper than the Frontman alone.
+ * Dashed rings around the Frontman, one for each depth level that has agents on it to guide the eye in the radial
+ * layout. Shown only when enabled, in the radial layout, for a network deeper than the Frontman alone.
  *
  * Reads the viewport transform itself so that panning and zooming re-render only the guides, not the whole flow.
  * Must be rendered inside a React Flow provider.
  */
-export const RadialGuides: FC<RadialGuidesProps> = ({id, isEnabled, layout, maxDepth}) => {
+export const RadialGuides: FC<RadialGuidesProps> = ({id, isEnabled, layout, levelCount}) => {
     const theme = useTheme()
     const themeVars = theme.vars ?? theme
     const [translateX, translateY, zoom] = useStore((state) => state.transform)
 
-    if (!isEnabled || layout !== "radial" || maxDepth <= 1) return null
+    if (!isEnabled || layout !== "radial" || levelCount <= 1) return null
 
-    const radii = Array.from({length: maxDepth}, (_, level) => BASE_RADIUS + (level + 1) * LEVEL_SPACING)
+    // Agents at depth d sit on a circle of radius BASE_RADIUS + d * LEVEL_SPACING (see layoutRadial)
+    const radii = Array.from({length: levelCount - 1}, (_, index) => BASE_RADIUS + (index + 1) * LEVEL_SPACING)
 
     return (
         <svg
@@ -74,10 +75,14 @@ export const RadialGuides: FC<RadialGuidesProps> = ({id, isEnabled, layout, maxD
                         cy={CENTER_Y}
                         r={radius}
                         stroke={themeVars.palette.primary.main}
-                        strokeDasharray="2 7"
+                        strokeDasharray="6 6"
                         strokeLinecap="round"
+                        strokeWidth={1.25}
                         fill="none"
-                        opacity="0.35"
+                        opacity={0.6}
+                        // Keep the same on-screen width and dash length at any zoom: fit-view often zooms well out,
+                        // which would otherwise thin the rings to near invisible
+                        vectorEffect="non-scaling-stroke"
                     />
                 ))}
             </g>

@@ -398,8 +398,8 @@ export const AgentFlow: FC<AgentFlowProps> = ({
         []
     )
 
-    // Figure out the maximum depth of the network
-    const maxDepth = useMemo(() => {
+    // Number of depth levels in the network, counting the Frontman's level 0
+    const levelCount = useMemo(() => {
         return nodes?.reduce((max, node) => Math.max(node.data.depth, max), 0) + 1
     }, [nodes])
 
@@ -544,7 +544,7 @@ export const AgentFlow: FC<AgentFlowProps> = ({
                                         agentCount={agentsInNetwork?.length ?? 0}
                                         coloringOption={graphColoringOption}
                                         id={id}
-                                        maxDepth={maxDepth}
+                                        levelCount={levelCount}
                                         onColoringOptionChange={(option) =>
                                             updateSettings({appearance: {graphColoringOption: option}})
                                         }
@@ -556,7 +556,7 @@ export const AgentFlow: FC<AgentFlowProps> = ({
                                 id={id}
                                 isEnabled={showRadialGuides}
                                 layout={layout}
-                                maxDepth={maxDepth}
+                                levelCount={levelCount}
                             />
                         </>
                     )}

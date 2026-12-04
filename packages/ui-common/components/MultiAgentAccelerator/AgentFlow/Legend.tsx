@@ -29,8 +29,8 @@ export interface LegendProps {
     readonly agentCount: number
     readonly coloringOption: GraphColoringOption
     readonly id: string
-    /** Number of depth levels in the network */
-    readonly maxDepth: number
+    /** Number of depth levels in the network, counting the Frontman's level 0 */
+    readonly levelCount: number
     /** Called with the coloring the user picks */
     readonly onColoringOptionChange: (coloringOption: GraphColoringOption) => void
     /** Colors for successive depth levels or heat steps */
@@ -50,7 +50,7 @@ export const Legend: FC<LegendProps> = ({
     agentCount,
     coloringOption,
     id,
-    maxDepth,
+    levelCount,
     onColoringOptionChange,
     palette,
 }) => {
@@ -60,7 +60,7 @@ export const Legend: FC<LegendProps> = ({
 
     if (agentCount === 0) return null
 
-    const colorCount = coloringOption === "heatmap" ? palette.length : Math.min(maxDepth, palette.length)
+    const colorCount = coloringOption === "heatmap" ? palette.length : Math.min(levelCount, palette.length)
 
     return (
         <>
