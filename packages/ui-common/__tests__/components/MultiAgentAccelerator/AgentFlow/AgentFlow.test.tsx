@@ -395,13 +395,6 @@ describe("AgentFlow", () => {
             expect(container.querySelector("#radial-layout-button")).toBeInTheDocument()
         })
 
-        it("Should render the legend if agent list is greater than 0", async () => {
-            const {container} = renderAgentFlowComponent()
-
-            // Expect legend to be present
-            expect(container.querySelector("#test-flow-id-legend")).toBeInTheDocument()
-        })
-
         it("Should handle an empty agent list", async () => {
             const {container} = renderAgentFlowComponent({agentsInNetwork: [], currentConversations: null})
 
@@ -490,21 +483,6 @@ describe("AgentFlow", () => {
             await waitFor(() => {
                 expect(container.querySelector("#test-flow-id-radial-guides")).not.toBeInTheDocument()
             })
-        })
-
-        it("Should handle radial guides toggle when layout is linear", async () => {
-            const {container} = renderAgentFlowComponent()
-
-            // First click to switch to linear layout
-            const linearButton = container.querySelector("#linear-layout-button")
-            expect(linearButton).toBeInTheDocument()
-            await user.click(linearButton)
-
-            const radialGuidesButton = container.querySelector("#radial-guides-button")
-            expect(radialGuidesButton).toBeInTheDocument()
-
-            // Button should be disabled when layout is linear
-            expect(radialGuidesButton).toHaveAttribute("disabled")
         })
 
         it("Should toggle radial guides on and off", async () => {

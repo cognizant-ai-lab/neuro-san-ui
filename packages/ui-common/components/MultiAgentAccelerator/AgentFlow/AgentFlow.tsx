@@ -14,22 +14,13 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-import AdjustRoundedIcon from "@mui/icons-material/AdjustRounded"
-import ChatBubbleOutlinedIcon from "@mui/icons-material/ChatBubbleOutlined"
-import HubOutlinedIcon from "@mui/icons-material/HubOutlined"
-import ScatterPlotOutlinedIcon from "@mui/icons-material/ScatterPlotOutlined"
 import Box from "@mui/material/Box"
 import {alpha, useTheme} from "@mui/material/styles"
-import ToggleButton from "@mui/material/ToggleButton"
-import ToggleButtonGroup from "@mui/material/ToggleButtonGroup"
-import Tooltip from "@mui/material/Tooltip"
 import {
     applyNodeChanges,
     Background,
     BackgroundVariant,
     ConnectionMode,
-    ControlButton,
-    Controls,
     EdgeTypes,
     NodeChange,
     NodeMouseHandler,
@@ -37,37 +28,25 @@ import {
     Node as RFNode,
     NodeTypes as RFNodeTypes,
     useReactFlow,
-    useStore,
 } from "@xyflow/react"
 import {FC, KeyboardEventHandler, useCallback, useEffect, useMemo, useRef, useState} from "react"
 
 import {AgentConversation} from "../AgentConversations"
-import {AgentNode, AgentNodeProps, NODE_HEIGHT, NODE_WIDTH} from "./AgentNode"
-import {
-    AgentNetworkDefinitionEntry,
-    BASE_RADIUS,
-    DEFAULT_FRONTMAN_X_POS,
-    DEFAULT_FRONTMAN_Y_POS,
-    LEVEL_SPACING,
-} from "../const"
+import {AgentNode, AgentNodeProps} from "./AgentNode"
+import {AgentNetworkDefinitionEntry} from "../const"
+import {FlowControls} from "./FlowControls"
 import {layoutLinear, layoutRadial, LayoutResult} from "./GraphLayouts"
+import {Legend} from "./Legend"
 import {NetworkHud, NetworkHudStatus} from "./NetworkHud"
 import {PlasmaEdge} from "./PlasmaEdge"
+import {RadialGuides} from "./RadialGuides"
 import {AgentIconSuggestions} from "../../../controller/Types/AgentIconSuggestions"
 import {ConnectivityInfo} from "../../../generated/neuro-san/NeuroSanClient"
 import {useEnvironmentStore} from "../../../state/Environment"
 import {usePublishServerUrl} from "../../../state/Publish"
-import {GraphColoringOption, Layout, usePalette, useSettingsStore} from "../../../state/Settings"
+import {usePalette, useSettingsStore} from "../../../state/Settings"
 import {useTempNetworksStore} from "../../../state/TemporaryNetworks"
-import {
-    auroraBackground,
-    getSheen,
-    glassSurface,
-    gradientBorder,
-    GRAIN_TEXTURE,
-    SHEEN_EASE,
-    SHEEN_RADIUS_SURFACE,
-} from "../../../Theme/sheen"
+import {auroraBackground, getSheen, GRAIN_TEXTURE, SHEEN_EASE, SHEEN_RADIUS_SURFACE} from "../../../Theme/sheen"
 import {getZIndex} from "../../../utils/zIndexLayers"
 import {AgentNodeEditor} from "../Editor/AgentNodeEditor"
 import {NetworkEditorDock} from "../Editor/NetworkEditorDock"
@@ -144,9 +123,6 @@ const TOOLBAR_CLEARANCE = 72
 
 // Duration of animated fit-view transitions (ms)
 const FIT_VIEW_DURATION_MS = 550
-
-// Specular highlight for the legend's color dots (same glossy look as the agent nodes)
-const LEGEND_DOT_SPECULAR = "radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 55%)"
 
 //#endregion: Constants
 
@@ -266,40 +242,9 @@ export const AgentFlow: FC<AgentFlowProps> = ({
     const updateSettings = useSettingsStore((state) => state.updateSettings)
 
     const layout = useSettingsStore((state) => state.settings.appearance.layout)
-    const setLayout = (newLayout: Layout) => {
-        updateSettings({
-            appearance: {
-                layout: newLayout,
-            },
-        })
-    }
-
     const graphColoringOption = useSettingsStore((state) => state.settings.appearance.graphColoringOption)
-    const setGraphColoringOption = (newValue: GraphColoringOption) => {
-        updateSettings({
-            appearance: {
-                graphColoringOption: newValue,
-            },
-        })
-    }
-
     const showRadialGuides = useSettingsStore((state) => state.settings.appearance.showRadialGuides)
-    const setShowRadialGuides = (newValue: boolean) => {
-        updateSettings({
-            appearance: {
-                showRadialGuides: newValue,
-            },
-        })
-    }
-
     const showThoughtBubbles = useSettingsStore((state) => state.settings.appearance.showThoughtBubbles)
-    const setShowThoughtBubbles = (newValue: boolean) => {
-        updateSettings({
-            appearance: {
-                showThoughtBubbles: newValue,
-            },
-        })
-    }
 
     // Read temporary networks to find agent_network_definition for the currently selected network.
     const tempNetworks = useTempNetworksStore((state) => state.tempNetworks)
@@ -436,8 +381,6 @@ export const AgentFlow: FC<AgentFlowProps> = ({
         [isAgentNetworkDesignerMode]
     )
 
-    const transform = useStore((state) => state.transform)
-
     // Why not just a "const"? See: https://reactflow.dev/learn/customization/custom-nodes
     // "It’s important that the nodeTypes are memoized or defined outside the component. Otherwise, React creates
     // a new object on every render which leads to performance issues and bugs."
@@ -459,146 +402,6 @@ export const AgentFlow: FC<AgentFlowProps> = ({
     const maxDepth = useMemo(() => {
         return nodes?.reduce((max, node) => Math.max(node.data.depth, max), 0) + 1
     }, [nodes])
-
-    // Generate radial guides for the network to guide the eye in the radial layout
-    const getRadialGuides = () => {
-        const circles = Array.from({length: maxDepth}).map((_, i) => (
-            <circle
-                id={`radial-guide-${BASE_RADIUS + (i + 1) * LEVEL_SPACING}`}
-                key={`radial-guide-${BASE_RADIUS + (i + 1) * LEVEL_SPACING}`}
-                cx={DEFAULT_FRONTMAN_X_POS + NODE_WIDTH / 2}
-                cy={DEFAULT_FRONTMAN_Y_POS + NODE_HEIGHT / 2}
-                r={BASE_RADIUS + (i + 1) * LEVEL_SPACING}
-                stroke={themeVars.palette.primary.main}
-                strokeDasharray="2 7"
-                strokeLinecap="round"
-                fill="none"
-                opacity="0.35"
-            />
-        ))
-
-        return (
-            <svg
-                id={`${id}-radial-guides`}
-                style={{
-                    position: "absolute",
-                    left: 0,
-                    top: 0,
-                    width: "100%",
-                    height: "100%",
-                }}
-            >
-                <g
-                    id={`${id}-radial-guides-group`}
-                    transform={`translate(${transform[0]}, ${transform[1]}) scale(${transform[2]})`}
-                >
-                    {circles}
-                </g>
-            </svg>
-        )
-    }
-
-    // Generate Legend for depth or heatmap colors
-    const getLegend = () => {
-        const length = isHeatmap ? palette.length : Math.min(maxDepth, palette.length)
-        return (
-            <Box
-                id={`${id}-legend`}
-                sx={{
-                    // Lives inside the floating toolbar, after the view controls
-                    alignItems: "center",
-                    display: "flex",
-                    paddingLeft: theme.spacing(0.25),
-                    paddingRight: theme.spacing(0.5),
-                }}
-            >
-                {/* Depth palette */}
-                {Array.from({length}, (_, i) => (
-                    <Box
-                        id={`${id}-legend-depth-${i}`}
-                        key={i}
-                        sx={{
-                            alignItems: "center",
-                            backgroundColor: palette[i],
-                            // Same glossy shading as the agent nodes
-                            backgroundImage: LEGEND_DOT_SPECULAR,
-                            borderRadius: "50%",
-                            boxShadow: "inset 0 -1px 2px rgba(0, 0, 0, 0.25)",
-                            color: theme.palette.getContrastText(palette[i]),
-                            display: "flex",
-                            fontSize: "0.5rem",
-                            justifyContent: "center",
-                            height: "15px",
-                            marginLeft: theme.spacing(0.75),
-                            width: "15px",
-                        }}
-                    >
-                        {i}
-                    </Box>
-                ))}
-                <ToggleButtonGroup
-                    id={`${id}-coloring-toggle`}
-                    value={graphColoringOption}
-                    exclusive={true}
-                    onChange={(_, newValue) => {
-                        if (newValue !== null) {
-                            setGraphColoringOption(newValue)
-                        }
-                    }}
-                    size="small"
-                    sx={{
-                        marginLeft: theme.spacing(1.25),
-                        "& .MuiToggleButton-root": {
-                            borderColor: getSheen(theme).glassBorder,
-                            color: themeVars.palette.text.secondary,
-                            minHeight: 24,
-                            px: 1.1,
-                            "&:hover": {
-                                backgroundColor: themeVars.palette.action.hover,
-                            },
-                            "&.Mui-selected, &.Mui-selected:hover": {
-                                backgroundColor: getSheen(theme).tint,
-                                borderColor: themeVars.palette.primary.main,
-                                color: themeVars.palette.text.primary,
-                            },
-                        },
-                    }}
-                >
-                    <ToggleButton
-                        id={`${id}-depth-toggle`}
-                        value="depth"
-                        sx={{
-                            fontSize: "0.55rem",
-                            height: "1.2rem",
-                        }}
-                    >
-                        Depth
-                    </ToggleButton>
-                    <ToggleButton
-                        id={`${id}-heatmap-toggle`}
-                        value="heatmap"
-                        sx={{
-                            fontSize: "0.55rem",
-                            height: "1.2rem",
-                        }}
-                    >
-                        Heatmap
-                    </ToggleButton>
-                </ToggleButtonGroup>
-            </Box>
-        )
-    }
-
-    // Get the background color for the control buttons; differs based on whether the button is active or not
-    const getControlButtonBackgroundColor = (isActive: boolean) => {
-        return isActive ? getSheen(theme).tint : undefined
-    }
-
-    // Only show radial guides if radial layout is selected, radial guides are enabled, and it's not just Frontman
-    const shouldShowRadialGuides = showRadialGuides && layout === "radial" && maxDepth > 1
-
-    // The coloring legend rides along in the toolbar once there are agents to color
-    const showLegend = agentsInNetwork?.length > 0
 
     // Floating top-center HUD: network name, live status, agent count, plus the Edit / Publish actions
     const getHud = () => {
@@ -622,122 +425,6 @@ export const AgentFlow: FC<AgentFlowProps> = ({
                 tempNetwork={currentTempNetwork}
                 top={safeTop + FLOATING_GAP}
             />
-        )
-    }
-
-    // Thin vertical rule between groups of buttons in the toolbar
-    const getToolbarDivider = (key: string) => (
-        <Box
-            aria-hidden={true}
-            key={key}
-            sx={{
-                alignSelf: "stretch",
-                backgroundColor: getSheen(theme).glassBorder,
-                marginX: theme.spacing(0.5),
-                marginY: theme.spacing(0.5),
-                width: "1px",
-            }}
-        />
-    )
-
-    // Floating bottom-center toolbar ("glass pill"): zoom / fit view / lock (built into Controls), then the layout,
-    // radial guides and thought bubble toggles, then the coloring legend.
-    const getControls = () => {
-        return (
-            <Controls
-                aria-label="Control Panel"
-                fitViewOptions={fitViewOptions}
-                orientation="horizontal"
-                position="bottom-center"
-                style={{
-                    bottom: `${safeBottom + FLOATING_GAP}px`,
-                    left: `calc(50% + ${safeCenterOffset}px)`,
-                }}
-                showInteractive={true}
-            >
-                {getToolbarDivider("view-divider")}
-                <Tooltip
-                    id="radial-layout-tooltip"
-                    title="Radial layout"
-                    placement="top"
-                >
-                    <span id="radial-layout-span">
-                        <ControlButton
-                            aria-label="Radial layout"
-                            aria-pressed={layout === "radial"}
-                            id="radial-layout-button"
-                            onClick={() => setLayout("radial")}
-                            style={{
-                                backgroundColor: getControlButtonBackgroundColor(layout === "radial"),
-                            }}
-                        >
-                            <HubOutlinedIcon id="radial-layout-icon" />
-                        </ControlButton>
-                    </span>
-                </Tooltip>
-                <Tooltip
-                    id="linear-layout-tooltip"
-                    title="Linear layout"
-                    placement="top"
-                >
-                    <span id="linear-layout-span">
-                        <ControlButton
-                            aria-label="Linear layout"
-                            aria-pressed={layout === "linear"}
-                            id="linear-layout-button"
-                            onClick={() => setLayout("linear")}
-                            style={{
-                                backgroundColor: getControlButtonBackgroundColor(layout === "linear"),
-                            }}
-                        >
-                            <ScatterPlotOutlinedIcon id="linear-layout-icon" />
-                        </ControlButton>
-                    </span>
-                </Tooltip>
-                <Tooltip
-                    id="radial-guides-tooltip"
-                    title={`Enable/disable radial guides${
-                        layout === "radial" ? "" : " (only available in radial layout)"
-                    }`}
-                    placement="top"
-                >
-                    <span id="radial-guides-span">
-                        <ControlButton
-                            aria-label="Radial guides"
-                            aria-pressed={showRadialGuides}
-                            id="radial-guides-button"
-                            onClick={() => setShowRadialGuides(!showRadialGuides)}
-                            style={{
-                                backgroundColor: getControlButtonBackgroundColor(showRadialGuides),
-                            }}
-                            disabled={layout !== "radial"}
-                        >
-                            <AdjustRoundedIcon id="radial-guides-icon" />
-                        </ControlButton>
-                    </span>
-                </Tooltip>
-                <Tooltip
-                    id="thought-bubble-tooltip"
-                    title={`Toggle thought bubbles ${showThoughtBubbles ? "off" : "on"}`}
-                    placement="top"
-                >
-                    <span id="thought-bubble-span">
-                        <ControlButton
-                            aria-label="Thought bubbles"
-                            aria-pressed={showThoughtBubbles}
-                            id="thought-bubble-button"
-                            onClick={() => setShowThoughtBubbles(!showThoughtBubbles)}
-                            style={{
-                                backgroundColor: getControlButtonBackgroundColor(showThoughtBubbles),
-                            }}
-                        >
-                            <ChatBubbleOutlinedIcon id="thought-bubble-icon" />
-                        </ControlButton>
-                    </span>
-                </Tooltip>
-                {showLegend && getToolbarDivider("legend-divider")}
-                {showLegend && getLegend()}
-            </Controls>
         )
     }
 
@@ -792,41 +479,8 @@ export const AgentFlow: FC<AgentFlowProps> = ({
                     border: "none",
                 },
 
-                "& .react-flow__panel, & .react-flow__controls-button": {
+                "& .react-flow__panel": {
                     color: themeVars.palette.text.primary,
-                },
-
-                // Toolbar: a floating glass pill centered under the graph
-                "& .react-flow__controls": {
-                    ...glassSurface(theme, 999),
-                    ...gradientBorder(theme, 999, 1, 0.35),
-                    // gradientBorder sets position: relative; React Flow panels must stay absolutely positioned
-                    position: "absolute",
-                    alignItems: "center",
-                    animation: `sheenRise 0.6s ${SHEEN_EASE} both`,
-                    border: 0,
-                    boxShadow: `inset 0 1px 0 ${sheen.highlight}, 0 18px 50px -18px rgba(0, 0, 0, 0.6)`,
-                    gap: "2px",
-                    margin: 0,
-                    padding: theme.spacing(0.5),
-                    // Center with `translate` rather than `transform`: the sheenRise entrance animates transform and
-                    // would otherwise wipe out the centering offset
-                    transform: "none",
-                    translate: "-50% 0",
-                    transition: `left 0.55s ${SHEEN_EASE}, bottom 0.55s ${SHEEN_EASE}`,
-                },
-
-                "& .react-flow__controls-button": {
-                    backgroundColor: "transparent",
-                    border: "none",
-                    borderRadius: "50%",
-                    fill: themeVars.palette.text.primary,
-                    height: 30,
-                    transition: `background-color 0.2s ${SHEEN_EASE}, box-shadow 0.2s ${SHEEN_EASE}`,
-                    width: 30,
-                    "& svg": {maxHeight: 16, maxWidth: 16},
-                    "&:hover": {backgroundColor: sheen.tint, boxShadow: `0 0 14px -4px ${sheen.glow}`},
-                    "&:focus-visible": {outline: `2px solid ${themeVars.palette.primary.main}`, outlineOffset: 1},
                 },
 
                 // Dot grid: soft accent dots
@@ -870,8 +524,40 @@ export const AgentFlow: FC<AgentFlowProps> = ({
                                 size={1.4}
                                 variant={BackgroundVariant.Dots}
                             />
-                            {!isAgentNetworkDesignerMode && !isEditingNetwork && getControls()}
-                            {shouldShowRadialGuides ? getRadialGuides() : null}
+                            {!isAgentNetworkDesignerMode && !isEditingNetwork && (
+                                <FlowControls
+                                    bottom={safeBottom + FLOATING_GAP}
+                                    centerOffset={safeCenterOffset}
+                                    fitViewOptions={fitViewOptions}
+                                    layout={layout}
+                                    onLayoutChange={(newLayout) => updateSettings({appearance: {layout: newLayout}})}
+                                    onShowRadialGuidesChange={(show) =>
+                                        updateSettings({appearance: {showRadialGuides: show}})
+                                    }
+                                    onShowThoughtBubblesChange={(show) =>
+                                        updateSettings({appearance: {showThoughtBubbles: show}})
+                                    }
+                                    showRadialGuides={showRadialGuides}
+                                    showThoughtBubbles={showThoughtBubbles}
+                                >
+                                    <Legend
+                                        agentCount={agentsInNetwork?.length ?? 0}
+                                        coloringOption={graphColoringOption}
+                                        id={id}
+                                        maxDepth={maxDepth}
+                                        onColoringOptionChange={(option) =>
+                                            updateSettings({appearance: {graphColoringOption: option}})
+                                        }
+                                        palette={palette}
+                                    />
+                                </FlowControls>
+                            )}
+                            <RadialGuides
+                                id={id}
+                                isEnabled={showRadialGuides}
+                                layout={layout}
+                                maxDepth={maxDepth}
+                            />
                         </>
                     )}
                 </ReactFlow>
