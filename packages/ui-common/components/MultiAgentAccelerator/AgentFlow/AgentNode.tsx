@@ -202,8 +202,8 @@ export const AgentNode: FC<NodeProps<RFNode<AgentNodeProps>>> = (props: NodeProp
         backgroundColor = palette[colorIndex]
     }
 
-    // Hide handles when awaiting LLM response ("zen mode").
-    const handleVisibility = isAwaitingLlm ? "hidden" : "visible"
+    // Hide handles when awaiting LLM response ("zen mode"). Otherwise inherit, so they stay hidden on a hidden node.
+    const handleVisibility = isAwaitingLlm ? "hidden" : undefined
 
     // Determine which icon to display based on the agent type whether it is Frontman or not
     const getDisplayAsIcon = () => {

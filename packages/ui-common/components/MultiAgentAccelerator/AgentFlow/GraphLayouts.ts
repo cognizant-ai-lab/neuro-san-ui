@@ -18,7 +18,7 @@ limitations under the License.
  * Graph layout algorithms and associated functions for the agent network.
  */
 import dagre from "@dagrejs/dagre"
-import {Edge, MarkerType, Node as RFNode} from "@xyflow/react"
+import {Edge, MarkerType, Rect, Node as RFNode, XYPosition} from "@xyflow/react"
 import cloneDeep from "lodash-es/cloneDeep.js"
 
 import {AgentConversation} from "../AgentConversations"
@@ -59,6 +59,28 @@ const areInSameConversation = (
 
 // Name for custom node
 const AGENT_NODE_TYPE_NAME = "agentNode"
+
+/** Center of the radial layout: the middle of the Frontman node. Agents sit on rings around it. */
+export const RADIAL_CENTER: XYPosition = {
+    x: DEFAULT_FRONTMAN_X_POS + NODE_WIDTH / 2,
+    y: DEFAULT_FRONTMAN_Y_POS + NODE_HEIGHT / 2,
+}
+
+/** Radius of the ring the agents at `depth` sit on in the radial layout */
+export const getRingRadius = (depth: number): number => BASE_RADIUS + depth * LEVEL_SPACING
+
+/**
+ * Square centered on the Frontman that holds the outer ring, with a node's width to spare: framing it keeps the
+ * Frontman in the middle with every ring in view, however the agents are spread.
+ */
+export const getRadialBounds = (levelCount: number): Rect => {
+    const halfSize = getRingRadius(levelCount - 1) + NODE_WIDTH
+    return {x: RADIAL_CENTER.x - halfSize, y: RADIAL_CENTER.y - halfSize, width: 2 * halfSize, height: 2 * halfSize}
+}
+
+/** Number of depth levels in a laid-out network, counting the Frontman's level 0 */
+export const getLevelCount = (nodes: readonly RFNode<AgentNodeProps>[]): number =>
+    nodes.reduce((max, node) => Math.max(node.data.depth, max), 0) + 1
 
 // #endregion: Constants
 
@@ -154,7 +176,7 @@ export const layoutRadial = ({
     // Use currentConversations for plasma edges and node highlighting (cleared at network end)
 
     nodesByDepth.forEach((nodeIds, depth) => {
-        const radius = BASE_RADIUS + depth * LEVEL_SPACING
+        const radius = getRingRadius(depth)
         const angleStep = (2 * Math.PI) / nodeIds.length // Divide full circle among nodes at this level
 
         nodeIds.forEach((nodeId, index) => {

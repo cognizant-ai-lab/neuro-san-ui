@@ -17,7 +17,7 @@ limitations under the License.
 import {createTheme, PaletteMode, ThemeProvider} from "@mui/material/styles"
 import {act, fireEvent, render, screen, waitFor} from "@testing-library/react"
 import {userEvent, UserEvent} from "@testing-library/user-event"
-import {NodePositionChange, NodeRemoveChange, ReactFlowProvider} from "@xyflow/react"
+import {getViewportForBounds, NodePositionChange, NodeRemoveChange, ReactFlowProvider} from "@xyflow/react"
 
 import {makeTempNetwork} from "../../../../../../__tests__/common/NetworksListMock"
 import {withStrictMocks} from "../../../../../../__tests__/common/strictMocks"
@@ -26,7 +26,9 @@ import {
     AgentFlow,
     AgentFlowProps,
     filterNodeEvents,
+    FIT_VIEW_DURATION_MS,
 } from "../../../../components/MultiAgentAccelerator/AgentFlow/AgentFlow"
+import {getRadialBounds} from "../../../../components/MultiAgentAccelerator/AgentFlow/GraphLayouts"
 import {ThoughtBubbles} from "../../../../components/MultiAgentAccelerator/ThoughtBubbles/ThoughtBubbles"
 import {listPublishedNetworks} from "../../../../controller/publish/Publish"
 import {ChatMessageType, ConnectivityInfo} from "../../../../generated/neuro-san/NeuroSanClient"
@@ -110,14 +112,20 @@ vi.mock("../../../../components/MultiAgentAccelerator/ThoughtBubbles/ThoughtBubb
 }))
 
 const mockFitView = vi.fn()
+const mockSetViewport = vi.fn()
+// A Frontman with one agent: two depth levels
+const FRAMED_NODES = [{data: {depth: 0}}, {data: {depth: 1}}]
 
 vi.mock("@xyflow/react", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@xyflow/react")>()
 
     return {
         ...actual,
+        getViewportForBounds: vi.fn(actual.getViewportForBounds),
         useReactFlow: () => ({
             fitView: mockFitView,
+            getNodes: () => FRAMED_NODES,
+            setViewport: mockSetViewport,
         }),
     }
 })
@@ -292,18 +300,6 @@ describe("AgentFlow", () => {
             // Centered on the uncovered part of the canvas: (200 - 400) / 2 = -100px
             expect(controlPanel).toHaveStyle({left: "calc(50% - 100px)", bottom: "26px"})
             expect(container.querySelector("#radial-layout-button")).toHaveAttribute("aria-pressed", "true")
-        })
-
-        it("Should fit the view inside the safe area", async () => {
-            mockFitView.mockClear()
-            renderAgentFlowComponent({safeArea: {top: 80, right: 400, bottom: 14, left: 200}})
-            await waitFor(() =>
-                expect(mockFitView).toHaveBeenCalledWith(
-                    expect.objectContaining({
-                        padding: {top: "144px", right: "424px", bottom: "86px", left: "224px"},
-                    })
-                )
-            )
         })
 
         it("Should show the network title in dark mode", async () => {
@@ -544,7 +540,6 @@ describe("AgentFlow", () => {
 
             try {
                 MockResizeObserver.instances = []
-                mockFitView.mockClear()
 
                 renderAgentFlowComponent()
 
@@ -557,14 +552,14 @@ describe("AgentFlow", () => {
                     return observer
                 })
 
-                mockFitView.mockClear()
+                mockSetViewport.mockClear()
 
                 act(() => {
                     resizeObserver.trigger(800, 600)
                 })
 
                 expect(requestAnimationFrameSpy).toHaveBeenCalled()
-                expect(mockFitView).toHaveBeenCalled()
+                expect(mockSetViewport).toHaveBeenCalledWith(expect.anything(), {duration: FIT_VIEW_DURATION_MS})
             } finally {
                 if (originalResizeObserverDescriptor) {
                     Object.defineProperty(globalThis, "ResizeObserver", originalResizeObserverDescriptor)
@@ -996,6 +991,47 @@ describe("AgentFlow", () => {
                 pressKeyOnFlowNode(element, key)
                 expect(screen.queryByRole("button", {name: SAVE_BUTTON})).not.toBeInTheDocument()
             }
+        })
+    })
+
+    describe("Framing", () => {
+        const SAFE_AREA = {top: 80, right: 400, bottom: 14, left: 200}
+        // Room kept clear for the safe area plus the floating HUD (top), toolbar (bottom) and side gaps
+        const FRAMING_PADDING = {top: "144px", right: "424px", bottom: "86px", left: "224px"}
+
+        it("frames the Frontman and its rings inside the safe area in the radial layout", async () => {
+            renderAgentFlowComponent({safeArea: SAFE_AREA})
+
+            await waitFor(() =>
+                expect(getViewportForBounds).toHaveBeenCalledWith(
+                    getRadialBounds(2),
+                    expect.any(Number),
+                    expect.any(Number),
+                    expect.any(Number),
+                    expect.any(Number),
+                    FRAMING_PADDING
+                )
+            )
+            expect(mockSetViewport).toHaveBeenCalledWith(expect.anything(), {duration: FIT_VIEW_DURATION_MS})
+        })
+
+        it("fits the nodes inside the safe area in the linear layout", async () => {
+            useSettingsStore.getState().updateSettings({appearance: {layout: "linear"}})
+            renderAgentFlowComponent({safeArea: SAFE_AREA})
+
+            await waitFor(() =>
+                expect(mockFitView).toHaveBeenCalledWith({duration: FIT_VIEW_DURATION_MS, padding: FRAMING_PADDING})
+            )
+        })
+
+        it("re-frames the graph from the toolbar's Fit View button", async () => {
+            renderAgentFlowComponent()
+            await waitFor(() => expect(mockSetViewport).toHaveBeenCalled())
+            mockSetViewport.mockClear()
+
+            await user.click(screen.getByRole("button", {name: "Fit View"}))
+
+            expect(mockSetViewport).toHaveBeenCalledWith(expect.anything(), {duration: FIT_VIEW_DURATION_MS})
         })
     })
 

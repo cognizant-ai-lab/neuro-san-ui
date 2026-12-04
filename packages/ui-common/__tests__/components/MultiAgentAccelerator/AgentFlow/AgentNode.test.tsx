@@ -15,7 +15,7 @@ limitations under the License.
 */
 
 import {createTheme, hexToRgb} from "@mui/material/styles"
-import {render, screen} from "@testing-library/react"
+import {render, RenderOptions, screen} from "@testing-library/react"
 import {userEvent} from "@testing-library/user-event"
 import {NodeProps, Node as RFNode} from "@xyflow/react"
 import {CSSProperties} from "react"
@@ -46,7 +46,7 @@ vi.mock("@xyflow/react", async (importOriginal) => {
 const AGENT_NAME = "Test Agent"
 const AGENT_ID = "testNode"
 
-const renderAgentNode = (data: Partial<AgentNodeProps>) => {
+const renderAgentNode = (data: Partial<AgentNodeProps>, wrapper?: RenderOptions["wrapper"]) => {
     const nodeProps: NodeProps<RFNode<AgentNodeProps>> = {
         id: AGENT_ID,
         type: "test",
@@ -68,7 +68,7 @@ const renderAgentNode = (data: Partial<AgentNodeProps>) => {
         },
     }
 
-    render(<AgentNode {...nodeProps} />)
+    render(<AgentNode {...nodeProps} />, {wrapper})
 }
 
 describe("AgentNode", () => {
@@ -199,6 +199,15 @@ describe("AgentNode", () => {
             expect(handle).toBeInTheDocument()
             expect(handle).toHaveStyle({visibility: expectedVisibility})
         }
+    })
+
+    it("keeps the handles hidden on a hidden node", async () => {
+        // React Flow puts the node's style (here, a hidden layout spacer) on a wrapper around AgentNode
+        renderAgentNode({}, ({children}) => <div style={{visibility: "hidden"}}>{children}</div>)
+
+        // Check the computed value: an explicit "visible" on the handle would override the hidden wrapper
+        const handle = await screen.findByTestId(`handle-source-${AGENT_ID}-left-handle`)
+        expect(handle).toHaveStyle({visibility: "hidden"})
     })
 
     it.each([

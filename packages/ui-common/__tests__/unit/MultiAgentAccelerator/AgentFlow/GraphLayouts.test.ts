@@ -22,9 +22,12 @@ import {
     NODE_WIDTH,
 } from "../../../../components/MultiAgentAccelerator/AgentFlow/AgentNode"
 import {
+    getRadialBounds,
+    getRingRadius,
     layoutLinear,
     LayoutOptions,
     layoutRadial,
+    RADIAL_CENTER,
 } from "../../../../components/MultiAgentAccelerator/AgentFlow/GraphLayouts"
 import {DEFAULT_FRONTMAN_X_POS, DEFAULT_FRONTMAN_Y_POS} from "../../../../components/MultiAgentAccelerator/const"
 import {ChatMessageType, ConnectivityInfo} from "../../../../generated/neuro-san/NeuroSanClient"
@@ -478,5 +481,21 @@ describe("GraphLayouts", () => {
 
         expect(nodes.length).toEqual(expectedNodes)
         expect(edges.length).toEqual(expectedEdges)
+    })
+
+    describe("Framing", () => {
+        it.each([
+            ["a Frontman-only network", 1],
+            ["a three-level network", 3],
+        ])("radial bounds for %s are a square around the Frontman reaching past the outer ring", (_, levelCount) => {
+            const halfSize = getRingRadius(levelCount - 1) + NODE_WIDTH
+
+            expect(getRadialBounds(levelCount)).toEqual({
+                x: RADIAL_CENTER.x - halfSize,
+                y: RADIAL_CENTER.y - halfSize,
+                width: 2 * halfSize,
+                height: 2 * halfSize,
+            })
+        })
     })
 })
