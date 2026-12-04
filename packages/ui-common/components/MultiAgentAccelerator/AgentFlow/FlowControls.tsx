@@ -21,7 +21,7 @@ import ScatterPlotOutlinedIcon from "@mui/icons-material/ScatterPlotOutlined"
 import {styled, useTheme} from "@mui/material/styles"
 import {SvgIconProps} from "@mui/material/SvgIcon"
 import Tooltip from "@mui/material/Tooltip"
-import {ControlButton, Controls, FitViewOptions} from "@xyflow/react"
+import {ControlButton, Controls} from "@xyflow/react"
 import {ComponentType, FC, ReactNode} from "react"
 
 import {ToolbarDivider} from "./ToolbarDivider"
@@ -35,8 +35,9 @@ export interface FlowControlsProps {
     readonly centerOffset: number
     /** Extra toolbar items shown after the view toggles, such as the legend */
     readonly children?: ReactNode
-    readonly fitViewOptions: FitViewOptions
     readonly layout: Layout
+    /** Called when the user clicks the toolbar's fit view button */
+    readonly onFitView: () => void
     readonly onLayoutChange: (layout: Layout) => void
     readonly onShowRadialGuidesChange: (showRadialGuides: boolean) => void
     readonly onShowThoughtBubblesChange: (showThoughtBubbles: boolean) => void
@@ -133,8 +134,8 @@ export const FlowControls: FC<FlowControlsProps> = ({
     bottom,
     centerOffset,
     children,
-    fitViewOptions,
     layout,
+    onFitView,
     onLayoutChange,
     onShowRadialGuidesChange,
     onShowThoughtBubblesChange,
@@ -145,7 +146,7 @@ export const FlowControls: FC<FlowControlsProps> = ({
     return (
         <ToolbarPanel
             aria-label="Control Panel"
-            fitViewOptions={fitViewOptions}
+            onFitView={onFitView}
             orientation="horizontal"
             position="bottom-center"
             style={{

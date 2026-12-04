@@ -18,9 +18,8 @@ import {useTheme} from "@mui/material/styles"
 import {useStore} from "@xyflow/react"
 import {FC} from "react"
 
-import {NODE_HEIGHT, NODE_WIDTH} from "./AgentNode"
+import {getRingRadius, RADIAL_CENTER} from "./GraphLayouts"
 import {Layout} from "../../../state/Settings"
-import {BASE_RADIUS, DEFAULT_FRONTMAN_X_POS, DEFAULT_FRONTMAN_Y_POS, LEVEL_SPACING} from "../const"
 
 export interface RadialGuidesProps {
     readonly id: string
@@ -30,10 +29,6 @@ export interface RadialGuidesProps {
     /** Number of depth levels in the network, counting the Frontman's level 0 */
     readonly levelCount: number
 }
-
-// Guides are centered on the Frontman node
-const CENTER_X = DEFAULT_FRONTMAN_X_POS + NODE_WIDTH / 2
-const CENTER_Y = DEFAULT_FRONTMAN_Y_POS + NODE_HEIGHT / 2
 
 /**
  * Dashed rings around the Frontman, one for each depth level that has agents on it to guide the eye in the radial
@@ -49,8 +44,8 @@ export const RadialGuides: FC<RadialGuidesProps> = ({id, isEnabled, layout, leve
 
     if (!isEnabled || layout !== "radial" || levelCount <= 1) return null
 
-    // Agents at depth d sit on a circle of radius BASE_RADIUS + d * LEVEL_SPACING (see layoutRadial)
-    const radii = Array.from({length: levelCount - 1}, (_, index) => BASE_RADIUS + (index + 1) * LEVEL_SPACING)
+    // One ring per agent depth, 1 to levelCount - 1
+    const radii = Array.from({length: levelCount - 1}, (_, index) => getRingRadius(index + 1))
 
     return (
         <svg
@@ -71,8 +66,8 @@ export const RadialGuides: FC<RadialGuidesProps> = ({id, isEnabled, layout, leve
                     <circle
                         id={`radial-guide-${radius}`}
                         key={radius}
-                        cx={CENTER_X}
-                        cy={CENTER_Y}
+                        cx={RADIAL_CENTER.x}
+                        cy={RADIAL_CENTER.y}
                         r={radius}
                         stroke={themeVars.palette.primary.main}
                         strokeDasharray="6 6"

@@ -27,8 +27,8 @@ const renderControls = (overrides: Partial<FlowControlsProps> = {}) =>
             <FlowControls
                 bottom={26}
                 centerOffset={-100}
-                fitViewOptions={{}}
                 layout="radial"
+                onFitView={vi.fn()}
                 onLayoutChange={vi.fn()}
                 onShowRadialGuidesChange={vi.fn()}
                 onShowThoughtBubblesChange={vi.fn()}
@@ -49,6 +49,15 @@ describe("FlowControls", () => {
         expect(controlPanel).toHaveStyle({left: "calc(50% + -100px)", bottom: "26px"})
         expect(controlPanel).toContainElement(screen.getByRole("button", {name: "Extra"}))
         expect(controlPanel).toContainElement(screen.getByRole("button", {name: "Fit View"}))
+    })
+
+    it("re-frames the graph when Fit View is clicked", async () => {
+        const onFitView = vi.fn()
+        renderControls({onFitView})
+
+        await userEvent.setup().click(screen.getByRole("button", {name: "Fit View"}))
+
+        expect(onFitView).toHaveBeenCalledTimes(1)
     })
 
     it.each([

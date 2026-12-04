@@ -22,12 +22,14 @@ import {
     BackgroundVariant,
     ConnectionMode,
     EdgeTypes,
+    getViewportForBounds,
     NodeChange,
     NodeMouseHandler,
     ReactFlow,
     Node as RFNode,
     NodeTypes as RFNodeTypes,
     useReactFlow,
+    useStoreApi,
 } from "@xyflow/react"
 import {FC, KeyboardEventHandler, useCallback, useEffect, useMemo, useRef, useState} from "react"
 
@@ -35,7 +37,7 @@ import {AgentConversation} from "../AgentConversations"
 import {AgentNode, AgentNodeProps} from "./AgentNode"
 import {AgentNetworkDefinitionEntry} from "../const"
 import {FlowControls} from "./FlowControls"
-import {layoutLinear, layoutRadial, LayoutResult} from "./GraphLayouts"
+import {getLevelCount, getRadialBounds, layoutLinear, layoutRadial, LayoutResult} from "./GraphLayouts"
 import {Legend} from "./Legend"
 import {NetworkHud, NetworkHudStatus} from "./NetworkHud"
 import {PlasmaEdge} from "./PlasmaEdge"
@@ -122,7 +124,7 @@ const HUD_CLEARANCE = 64
 const TOOLBAR_CLEARANCE = 72
 
 // Duration of animated fit-view transitions (ms)
-const FIT_VIEW_DURATION_MS = 550
+export const FIT_VIEW_DURATION_MS = 550
 
 //#endregion: Constants
 
@@ -174,11 +176,14 @@ export const AgentFlow: FC<AgentFlowProps> = ({
     // Default (non-plasma) edges: the accent color at reduced strength, so active plasma edges stand out
     const edgeColor = `color-mix(in srgb, ${themeVars.palette.primary.main} 45%, transparent)`
 
-    const {fitView} = useReactFlow()
+    const {fitView, getNodes, setViewport} = useReactFlow<RFNode<AgentNodeProps>>()
+    const storeApi = useStoreApi()
     const flowWrapperRef = useRef<HTMLDivElement | null>(null)
     const fitViewFrameRef = useRef<number | null>(null)
 
     const enablePublishing = useEnvironmentStore((state) => state.enablePublishing)
+
+    const layout = useSettingsStore((state) => state.settings.appearance.layout)
 
     // Frame the graph inside the safe area, leaving room for the HUD (top) and toolbar (bottom)
     const {top: safeTop, right: safeRight, bottom: safeBottom, left: safeLeft} = safeArea
@@ -195,6 +200,21 @@ export const AgentFlow: FC<AgentFlowProps> = ({
         [safeBottom, safeLeft, safeRight, safeTop]
     )
 
+    // The radial layout frames the square around the Frontman and its rings, so the Frontman sits in the middle with
+    // every ring in view. The linear layout frames its nodes.
+    const frameGraph = useCallback(() => {
+        if (layout !== "radial") {
+            void fitView(fitViewOptions)
+            return
+        }
+
+        const {height, maxZoom, minZoom, width} = storeApi.getState()
+        const bounds = getRadialBounds(getLevelCount(getNodes()))
+        void setViewport(getViewportForBounds(bounds, width, height, minZoom, maxZoom, fitViewOptions.padding), {
+            duration: FIT_VIEW_DURATION_MS,
+        })
+    }, [fitView, fitViewOptions, getNodes, layout, setViewport, storeApi])
+
     const scheduleFitView = useCallback(() => {
         if (fitViewFrameRef.current !== null) {
             window.cancelAnimationFrame(fitViewFrameRef.current)
@@ -202,9 +222,9 @@ export const AgentFlow: FC<AgentFlowProps> = ({
 
         fitViewFrameRef.current = window.requestAnimationFrame(() => {
             fitViewFrameRef.current = null
-            void fitView(fitViewOptions)
+            frameGraph()
         })
-    }, [fitView, fitViewOptions])
+    }, [frameGraph])
 
     // Horizontal offset (px) of the safe area's center from the canvas center: floating chrome is centered on it
     const safeCenterOffset = (safeLeft - safeRight) / 2
@@ -241,7 +261,6 @@ export const AgentFlow: FC<AgentFlowProps> = ({
 
     const updateSettings = useSettingsStore((state) => state.updateSettings)
 
-    const layout = useSettingsStore((state) => state.settings.appearance.layout)
     const graphColoringOption = useSettingsStore((state) => state.settings.appearance.graphColoringOption)
     const showRadialGuides = useSettingsStore((state) => state.settings.appearance.showRadialGuides)
     const showThoughtBubbles = useSettingsStore((state) => state.settings.appearance.showThoughtBubbles)
@@ -365,6 +384,7 @@ export const AgentFlow: FC<AgentFlowProps> = ({
 
     const edges = layoutResult.edges
 
+    // Re-frame when the network, layout or safe area changes
     useEffect(() => {
         scheduleFitView()
     }, [agentsInNetwork, layout, scheduleFitView])
@@ -399,9 +419,7 @@ export const AgentFlow: FC<AgentFlowProps> = ({
     )
 
     // Number of depth levels in the network, counting the Frontman's level 0
-    const levelCount = useMemo(() => {
-        return nodes?.reduce((max, node) => Math.max(node.data.depth, max), 0) + 1
-    }, [nodes])
+    const levelCount = useMemo(() => getLevelCount(nodes), [nodes])
 
     // Floating top-center HUD: network name, live status, agent count, plus the Edit / Publish actions
     const getHud = () => {
@@ -507,7 +525,6 @@ export const AgentFlow: FC<AgentFlowProps> = ({
                     defaultMarkerColor={edgeColor}
                     edgeTypes={edgeTypes}
                     edges={edges}
-                    fitView={true}
                     id={`${id}-react-flow`}
                     nodeTypes={nodeTypes}
                     nodes={nodes}
@@ -528,7 +545,7 @@ export const AgentFlow: FC<AgentFlowProps> = ({
                                 <FlowControls
                                     bottom={safeBottom + FLOATING_GAP}
                                     centerOffset={safeCenterOffset}
-                                    fitViewOptions={fitViewOptions}
+                                    onFitView={frameGraph}
                                     layout={layout}
                                     onLayoutChange={(newLayout) => updateSettings({appearance: {layout: newLayout}})}
                                     onShowRadialGuidesChange={(show) =>
