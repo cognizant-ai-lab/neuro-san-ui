@@ -440,25 +440,25 @@ export const AgentNode: FC<NodeProps<RFNode<AgentNodeProps>>> = (props: NodeProp
                 id={`${agentId}-left-handle`}
                 position={Position.Left}
                 type="source"
-                style={{visibility: showHandles ? undefined : "hidden"}}
+                style={{visibility: showHandles ? "visible" : "hidden"}}
             />
             <Handle
                 id={`${agentId}-right-handle`}
                 position={Position.Right}
                 type="source"
-                style={{visibility: showHandles ? undefined : "hidden"}}
+                style={{visibility: showHandles ? "visible" : "hidden"}}
             />
             <Handle
                 id={`${agentId}-top-handle`}
                 position={Position.Top}
                 type="source"
-                style={{visibility: showHandles ? undefined : "hidden"}}
+                style={{visibility: showHandles ? "visible" : "hidden"}}
             />
             <Handle
                 id={`${agentId}-bottom-handle`}
                 position={Position.Bottom}
                 type="source"
-                style={{visibility: showHandles ? undefined : "hidden"}}
+                style={{visibility: showHandles ? "visible" : "hidden"}}
             />
         </AnimatedNode>
     )
