@@ -113,8 +113,11 @@ vi.mock("../../../../components/MultiAgentAccelerator/ThoughtBubbles/ThoughtBubb
 
 const mockFitView = vi.fn()
 const mockSetViewport = vi.fn()
-// A Frontman with one agent: two depth levels
+// The nodes on the canvas: a Frontman with one agent (two depth levels) unless a test says otherwise
 const FRAMED_NODES = [{data: {depth: 0}}, {data: {depth: 1}}]
+const canvas: {nodes: unknown[]} = {nodes: FRAMED_NODES}
+// Where those nodes are on the canvas (jsdom can't measure them)
+const FRAMED_NODES_BOUNDS = {x: 100, y: 400, width: 400, height: 150}
 
 vi.mock("@xyflow/react", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@xyflow/react")>()
@@ -124,7 +127,8 @@ vi.mock("@xyflow/react", async (importOriginal) => {
         getViewportForBounds: vi.fn(actual.getViewportForBounds),
         useReactFlow: () => ({
             fitView: mockFitView,
-            getNodes: () => FRAMED_NODES,
+            getNodes: () => canvas.nodes,
+            getNodesBounds: () => FRAMED_NODES_BOUNDS,
             setViewport: mockSetViewport,
         }),
     }
@@ -999,12 +1003,16 @@ describe("AgentFlow", () => {
         // Room kept clear for the safe area plus the floating HUD (top), toolbar (bottom) and side gaps
         const FRAMING_PADDING = {top: "144px", right: "424px", bottom: "86px", left: "224px"}
 
-        it("frames the Frontman and its rings inside the safe area in the radial layout", async () => {
+        afterEach(() => {
+            canvas.nodes = FRAMED_NODES
+        })
+
+        it("frames the Frontman, its rings and its nodes inside the safe area in the radial layout", async () => {
             renderAgentFlowComponent({safeArea: SAFE_AREA})
 
             await waitFor(() =>
                 expect(getViewportForBounds).toHaveBeenCalledWith(
-                    getRadialBounds(2),
+                    getRadialBounds(FRAMED_NODES_BOUNDS, 2),
                     expect.any(Number),
                     expect.any(Number),
                     expect.any(Number),
@@ -1022,6 +1030,16 @@ describe("AgentFlow", () => {
             await waitFor(() =>
                 expect(mockFitView).toHaveBeenCalledWith({duration: FIT_VIEW_DURATION_MS, padding: FRAMING_PADDING})
             )
+        })
+
+        it("leaves an empty radial canvas alone", async () => {
+            canvas.nodes = []
+            renderAgentFlowComponent()
+
+            // Proves the flow has rendered and had a chance to frame
+            await screen.findByRole("button", {name: "Fit View"})
+
+            expect(mockSetViewport).not.toHaveBeenCalled()
         })
 
         it("re-frames the graph from the toolbar's Fit View button", async () => {

@@ -107,12 +107,19 @@ export const RADIAL_CENTER: XYPosition = {
 export const getRingRadius = (depth: number): number => BASE_RADIUS + depth * LEVEL_SPACING
 
 /**
- * Square centered on the Frontman that holds the outer ring, with a node's width to spare: framing it keeps the
- * Frontman in the middle with every ring in view, however the agents are spread.
+ * Square centered on the Frontman that holds the outer ring, with a node's width to spare, and every node where it
+ * currently is (the user may have dragged some): framing it keeps the Frontman in the middle with everything in view.
  */
-export const getRadialBounds = (levelCount: number): Rect => {
-    const halfSize = getRingRadius(levelCount - 1) + NODE_WIDTH
-    return {x: RADIAL_CENTER.x - halfSize, y: RADIAL_CENTER.y - halfSize, width: 2 * halfSize, height: 2 * halfSize}
+export const getRadialBounds = (nodeBounds: Rect, levelCount: number): Rect => {
+    const {x, y} = RADIAL_CENTER
+    const halfSize = Math.max(
+        getRingRadius(levelCount - 1) + NODE_WIDTH,
+        x - nodeBounds.x,
+        nodeBounds.x + nodeBounds.width - x,
+        y - nodeBounds.y,
+        nodeBounds.y + nodeBounds.height - y
+    )
+    return {x: x - halfSize, y: y - halfSize, width: 2 * halfSize, height: 2 * halfSize}
 }
 
 /** Number of depth levels in a laid-out network, counting the Frontman's level 0 */

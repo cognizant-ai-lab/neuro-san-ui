@@ -547,15 +547,19 @@ describe("GraphLayouts", () => {
     })
 
     describe("Framing", () => {
-        it.each([
-            ["a Frontman-only network", 1],
-            ["a three-level network", 3],
-        ])("radial bounds for %s are a square around the Frontman reaching past the outer ring", (_, levelCount) => {
-            const halfSize = getRingRadius(levelCount - 1) + NODE_WIDTH
+        const {x: centerX, y: centerY} = RADIAL_CENTER
+        // Nodes all within the rings, as laid out
+        const NODES_IN_RINGS = {x: centerX - 50, y: centerY - 50, width: 100, height: 100}
 
-            expect(getRadialBounds(levelCount)).toEqual({
-                x: RADIAL_CENTER.x - halfSize,
-                y: RADIAL_CENTER.y - halfSize,
+        it.each([
+            ["the ring for a Frontman-only network", NODES_IN_RINGS, 1, getRingRadius(0) + NODE_WIDTH],
+            ["the outer ring for a three-level network", NODES_IN_RINGS, 3, getRingRadius(2) + NODE_WIDTH],
+            ["a node dragged out East", {x: centerX - 50, y: centerY - 50, width: 1000, height: 100}, 2, 950],
+            ["a node dragged out North-West", {x: centerX - 800, y: centerY - 900, width: 850, height: 950}, 2, 900],
+        ])("radial bounds are a square around the Frontman reaching %s", (_, nodeBounds, levelCount, halfSize) => {
+            expect(getRadialBounds(nodeBounds, levelCount)).toEqual({
+                x: centerX - halfSize,
+                y: centerY - halfSize,
                 width: 2 * halfSize,
                 height: 2 * halfSize,
             })
