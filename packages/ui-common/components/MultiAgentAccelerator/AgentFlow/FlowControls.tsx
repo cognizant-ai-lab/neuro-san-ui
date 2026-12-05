@@ -16,6 +16,7 @@ limitations under the License.
 
 import AdjustRoundedIcon from "@mui/icons-material/AdjustRounded"
 import ChatBubbleOutlinedIcon from "@mui/icons-material/ChatBubbleOutlined"
+import Fullscreen from "@mui/icons-material/Fullscreen"
 import HubOutlinedIcon from "@mui/icons-material/HubOutlined"
 import ScatterPlotOutlinedIcon from "@mui/icons-material/ScatterPlotOutlined"
 import {styled, useTheme} from "@mui/material/styles"
@@ -127,7 +128,7 @@ const ToolbarToggle: FC<ToolbarToggleProps> = ({disabled, icon: Icon, idPrefix, 
 }
 
 /**
- * Floating bottom-center toolbar over the agent canvas: zoom / fit view / lock (built into React Flow's Controls),
+ * Floating bottom-center toolbar over the agent canvas: zoom and lock (built into React Flow's Controls), fit view,
  * then the layout, radial guides and thought bubble toggles, then any extra items such as the legend.
  */
 export const FlowControls: FC<FlowControlsProps> = ({
@@ -146,15 +147,24 @@ export const FlowControls: FC<FlowControlsProps> = ({
     return (
         <ToolbarPanel
             aria-label="Control Panel"
-            onFitView={onFitView}
             orientation="horizontal"
             position="bottom-center"
             style={{
                 bottom: `${bottom}px`,
                 left: `calc(50% + ${centerOffset}px)`,
             }}
+            showFitView={false}
             showInteractive={true}
         >
+            {/* React Flow's own fit view button also runs its default fit, so this one only calls onFitView */}
+            <ControlButton
+                aria-label="Fit View"
+                className="react-flow__controls-fitview"
+                onClick={onFitView}
+                title="Fit View"
+            >
+                <Fullscreen />
+            </ControlButton>
             <ToolbarDivider />
             <ToolbarToggle
                 icon={HubOutlinedIcon}
