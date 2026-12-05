@@ -21,7 +21,7 @@ import {FC} from "react"
 import {getSheen} from "../../../Theme/sheen"
 
 /**
- * Thin vertical rule between groups of items in the floating canvas toolbar.
+ * Thin vertical rule between groups of items
  */
 export const ToolbarDivider: FC = () => {
     const theme = useTheme()

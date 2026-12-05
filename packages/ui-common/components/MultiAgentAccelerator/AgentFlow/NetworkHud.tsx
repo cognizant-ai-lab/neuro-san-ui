@@ -24,6 +24,7 @@ import Typography from "@mui/material/Typography"
 import {AnimatePresence, motion, useReducedMotion} from "motion/react"
 import {FC} from "react"
 
+import {ToolbarDivider} from "./ToolbarDivider"
 import {TemporaryNetwork} from "../../../state/TemporaryNetworks"
 import {
     getSheen,
@@ -191,10 +192,7 @@ export const NetworkHud: FC<NetworkHudProps> = ({
                     </Typography>
                 </Tooltip>
 
-                <Box
-                    aria-hidden={true}
-                    sx={{alignSelf: "stretch", backgroundColor: sheen.glassBorder, my: 0.25, width: "1px"}}
-                />
+                <ToolbarDivider />
 
                 <Box
                     id={`${id}-hud-agent-count`}
