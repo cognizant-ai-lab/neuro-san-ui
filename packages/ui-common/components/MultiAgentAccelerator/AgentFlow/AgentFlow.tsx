@@ -176,7 +176,7 @@ export const AgentFlow: FC<AgentFlowProps> = ({
     // Default (non-plasma) edges: the accent color at reduced strength, so active plasma edges stand out
     const edgeColor = `color-mix(in srgb, ${themeVars.palette.primary.main} 45%, transparent)`
 
-    const {fitView, getNodes, setViewport} = useReactFlow<RFNode<AgentNodeProps>>()
+    const {fitView, getNodes, getNodesBounds, setViewport} = useReactFlow<RFNode<AgentNodeProps>>()
     const storeApi = useStoreApi()
     const flowWrapperRef = useRef<HTMLDivElement | null>(null)
     const fitViewFrameRef = useRef<number | null>(null)
@@ -200,20 +200,23 @@ export const AgentFlow: FC<AgentFlowProps> = ({
         [safeBottom, safeLeft, safeRight, safeTop]
     )
 
-    // The radial layout frames the square around the Frontman and its rings, so the Frontman sits in the middle with
-    // every ring in view. The linear layout frames its nodes.
+    // The radial layout frames a square around the Frontman holding its rings and every node, so the Frontman sits in
+    // the middle with everything in view. The linear layout frames its nodes.
     const frameGraph = useCallback(() => {
         if (layout !== "radial") {
             void fitView(fitViewOptions)
             return
         }
 
+        const nodesToFrame = getNodes()
+        if (nodesToFrame.length === 0) return
+
         const {height, maxZoom, minZoom, width} = storeApi.getState()
-        const bounds = getRadialBounds(getLevelCount(getNodes()))
+        const bounds = getRadialBounds(getNodesBounds(nodesToFrame), getLevelCount(nodesToFrame))
         void setViewport(getViewportForBounds(bounds, width, height, minZoom, maxZoom, fitViewOptions.padding), {
             duration: FIT_VIEW_DURATION_MS,
         })
-    }, [fitView, fitViewOptions, getNodes, layout, setViewport, storeApi])
+    }, [fitView, fitViewOptions, getNodes, getNodesBounds, layout, setViewport, storeApi])
 
     const scheduleFitView = useCallback(() => {
         if (fitViewFrameRef.current !== null) {
