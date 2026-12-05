@@ -31,7 +31,7 @@ import {Handle, NodeProps, Position} from "@xyflow/react"
 import type {Node as RFNode} from "@xyflow/react"
 import {FC} from "react"
 
-import {usePalette, useSettingsStore} from "../../../state/Settings"
+import {useSettingsStore} from "../../../state/Settings"
 import {
     getSheen,
     glassSurface,
@@ -45,16 +45,20 @@ import {
 } from "../../../Theme/sheen"
 import {getMuiIconName} from "../../../utils/MuiIcons"
 import {getZIndex} from "../../../utils/zIndexLayers"
-import {AgentConversation} from "../AgentConversations"
 import {DisplayAs} from "../const"
 
 export interface AgentNodeProps extends Record<string, unknown> {
-    readonly agentCounts?: Map<string, number>
     readonly agentName: string
+    /** Fill color of the node's disc */
+    readonly backgroundColor: string
+    /** How many times the agent was called. Present only when coloring by heatmap. */
+    readonly callCount?: number
     readonly depth: number
     readonly displayAs?: string
-    readonly getConversations: () => AgentConversation[] | null
-    readonly isAwaitingLlm?: boolean
+    /** Whether the agent takes part in a current conversation */
+    readonly isActive: boolean
+    /** Whether to show the connection handles: hidden while awaiting the LLM ("zen mode") */
+    readonly showHandles: boolean
     readonly isEditMode?: boolean
     readonly agentIconSuggestion?: string
     readonly isEditable?: boolean
@@ -151,59 +155,29 @@ const AnimatedNode = styled("div", {
 export const AgentNode: FC<NodeProps<RFNode<AgentNodeProps>>> = (props: NodeProps<RFNode<AgentNodeProps>>) => {
     const theme = useTheme()
 
-    // Agent node color from settings store
-    const agentNodeColor = useSettingsStore((state) => state.settings.appearance.agentNodeColor)
-
     // Agent node icon color from settings store
     const agentNodeIconColor = useSettingsStore((state) => state.settings.appearance.agentIconColor)
     const autoAgentIconColor = useSettingsStore((state) => state.settings.appearance.autoAgentIconColor)
 
-    // Color palette for depth/heatmap coloring
-    const palette = usePalette()
-
     // Unpack the node-specific data
     const data: AgentNodeProps = props.data
-    const {agentCounts, agentName, depth, displayAs, getConversations, agentIconSuggestion, isAwaitingLlm, isEditable} =
-        data
+    const {
+        agentIconSuggestion,
+        agentName,
+        backgroundColor,
+        callCount,
+        depth,
+        displayAs,
+        isActive,
+        isEditable,
+        showHandles,
+    } = data
 
     // Determine if this is the Frontman node (depth 0)
     const isFrontman = depth === 0
 
-    // Determine max agent count for heatmap scaling
-    const maxAgentCount = agentCounts ? Math.max(...agentCounts.values()) : 0
-
     // Unpack the node-specific id
     const agentId = props.id
-
-    // "Active" agents are those at either end of the current communication from the incoming chat messages.
-    // We highlight them with a different color
-    const conversations = getConversations()
-    const isActiveAgent = conversations?.some((conversation) => conversation.agents.has(agentId)) ?? false
-
-    // Determine background color based on active status, heatmap, or depth
-    let backgroundColor: string
-
-    // HACK: parent passes in agentCounts as undefined when not using heatmap mode. We distinguish between
-    // "undefined" (no heatmap) and "defined but empty" (heatmap with zero counts).
-    const isHeatmap = agentCounts !== undefined
-    if (isActiveAgent) {
-        // Highlight active agents with a distinct color
-        backgroundColor = agentNodeColor
-    } else if (isHeatmap) {
-        // Color by "heatmap" of agent invocation counts
-        const agentCount = agentCounts.has(agentId) ? agentCounts.get(agentId) : 0
-
-        // Calculate "heat" as a fraction of the times this agent was invoked compared to the maximum agent count.
-        const colorIndex = Math.floor((agentCount / maxAgentCount) * (palette.length - 1))
-        backgroundColor = palette[colorIndex]
-    } else {
-        // Color by depth in the agent graph
-        const colorIndex = depth % palette.length
-        backgroundColor = palette[colorIndex]
-    }
-
-    // Hide handles when awaiting LLM response ("zen mode").
-    const handleVisibility = isAwaitingLlm ? "hidden" : "visible"
 
     // Determine which icon to display based on the agent type whether it is Frontman or not
     const getDisplayAsIcon = () => {
@@ -346,7 +320,6 @@ export const AgentNode: FC<NodeProps<RFNode<AgentNodeProps>>> = (props: NodeProp
 
     // Rich glass hover card: type, name, depth, invocation count and live status
     const agentTypeLabel = isFrontman ? "Front man" : (DISPLAY_AS_LABELS[displayAs] ?? "Agent")
-    const invocationCount = agentCounts?.get(agentId) ?? 0
 
     const getStat = (label: string, value: string) => (
         <Box sx={{display: "flex", flexDirection: "column"}}>
@@ -392,7 +365,7 @@ export const AgentNode: FC<NodeProps<RFNode<AgentNodeProps>>> = (props: NodeProp
                 >
                     {agentTypeLabel}
                 </Typography>
-                {isActiveAgent && (
+                {isActive && (
                     <Box
                         component="span"
                         sx={{
@@ -427,7 +400,7 @@ export const AgentNode: FC<NodeProps<RFNode<AgentNodeProps>>> = (props: NodeProp
             </Typography>
             <Box sx={{display: "flex", gap: 2}}>
                 {getStat("Depth", String(depth))}
-                {isHeatmap && getStat("Calls", String(invocationCount))}
+                {callCount !== undefined && getStat("Calls", String(callCount))}
             </Box>
             {isEditable && (
                 <Typography
@@ -445,7 +418,7 @@ export const AgentNode: FC<NodeProps<RFNode<AgentNodeProps>>> = (props: NodeProp
             id={agentId}
             data-testid={agentId}
             glowColor={glowColor}
-            isActive={isActiveAgent}
+            isActive={isActive}
             sx={{
                 backgroundColor,
                 color,
@@ -467,25 +440,25 @@ export const AgentNode: FC<NodeProps<RFNode<AgentNodeProps>>> = (props: NodeProp
                 id={`${agentId}-left-handle`}
                 position={Position.Left}
                 type="source"
-                style={{visibility: handleVisibility}}
+                style={{visibility: showHandles ? "visible" : "hidden"}}
             />
             <Handle
                 id={`${agentId}-right-handle`}
                 position={Position.Right}
                 type="source"
-                style={{visibility: handleVisibility}}
+                style={{visibility: showHandles ? "visible" : "hidden"}}
             />
             <Handle
                 id={`${agentId}-top-handle`}
                 position={Position.Top}
                 type="source"
-                style={{visibility: handleVisibility}}
+                style={{visibility: showHandles ? "visible" : "hidden"}}
             />
             <Handle
                 id={`${agentId}-bottom-handle`}
                 position={Position.Bottom}
                 type="source"
-                style={{visibility: handleVisibility}}
+                style={{visibility: showHandles ? "visible" : "hidden"}}
             />
         </AnimatedNode>
     )
