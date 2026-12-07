@@ -1,6 +1,9 @@
 # Project Overview
 
 - This is the Neuro SAN UI repo, aka "MAUI", and also includes a reusable library of React.js components (ui-common).
+- Neuro SAN is a Python framework for multi-agent LLM systems. Each agent network is declared in a `.hocon` file
+  (agents, their instructions, tools and LLM config), and a Neuro SAN server runs the networks and exposes them over
+  HTTP. This UI browses, visualizes and chats with those networks.
 - **Tech Stack:** Typescript 5.9.3, Next.js 16.4.3, MUI 9+ for UI widgets, Node 26+, yarn 4+.
 
 ## Repository layout
@@ -25,9 +28,12 @@ know. Check `node_modules/next/dist/docs/` before relying on Next.js APIs.
 **Data flow.** The browser talks directly to a Neuro SAN server for agent work (`controller/agent/Agent.ts`: networks
 list, connectivity, streaming chat, function info). Paths come from the generated `ApiPaths` enum with the agent name
 substituted in. Things that need server-side secrets go through Next.js API routes in `apps/main/pages/api/`. These
-include LLM calls for icon and branding suggestions, `userInfo`, and the publishing proxy (`publish/[...path].ts`, which
-adds the bearer token). `pages/api/environment` serves runtime config (Neuro SAN URL, feature flags, publishing server
-URL, etc.) that `_app.tsx` loads into `useEnvironmentStore`.
+include `userInfo`, the publishing proxy (`publish/[...path].ts`, which adds the bearer token), and the LLM calls for
+icon and branding suggestions when the user hasn't saved an OpenAI key. With a key saved, those suggestions run in the
+browser instead: `controller/agent/NeuroSanBrowser/` runs the agent networks in `controller/agent/networks/` with
+`@cognizant-ai-lab/neuro-san` and the user's key (`IconSuggestions.ts`, `BrandingSuggestions.ts`).
+`pages/api/environment` serves runtime config (Neuro SAN URL, feature flags, publishing server URL, etc.) that
+`_app.tsx` loads into `useEnvironmentStore`.
 
 **State.** Zustand stores in `packages/ui-common/state/`. Most persist to `localStorage` (`Settings`, `Tour`,
 `Announcements`, `TemporaryNetworks`). Chat history uses IndexedDB (`IndexedDBStorage.ts`). API keys (BYOK) are
@@ -47,10 +53,13 @@ under a `TEMPORARY_NETWORK_FOLDER` prefix. That prefix is stripped before callin
 `Object.assign`. `_app.tsx` reads them for auth gating, layout and the command palette.
 
 **Styling.** MUI with a custom "sheen" glass design system in `packages/ui-common/Theme/sheen.ts` (`glassSurface`,
-`gradientBorder`, `getSheen(theme)`, radius and easing constants) plus palettes in `Palettes.ts`. Use the theme
-helpers and `(theme.vars ?? theme)` rather than hard-coded colours. Stacking order goes through
-`utils/zIndexLayers.ts`. `gradientBorder` makes its host `position: relative`, which affects which elements stack on
-top of each other.
+`gradientBorder`, `getSheen(theme)`, radius and easing constants) plus palettes in `Palettes.ts`. Let the theme do the
+work: use the theme helpers, palette, typography and spacing (`theme.typography`, `theme.spacing()`) rather than
+hard-coding colors, font sizes or rem/px values. Read colors from `theme.vars`, falling back to `theme`, so they
+follow the light/dark switch. If a raw value is unavoidable, use a round number. Put repeated styles in a `styled()`
+component instead of repeating them inline. Prefer MUI's default stacking (`theme.zIndex`) and add a layer in
+`utils/zIndexLayers.ts` only when the defaults aren't enough. `gradientBorder` makes its host `position: relative`,
+which affects which elements stack on top of each other.
 
 ## Build, Lint & Test Commands
 
@@ -70,7 +79,7 @@ yarn tsc                                    # Type-check (Next build skips type 
 yarn lint --max-warnings 0                  # ESLint, zero warnings allowed in CI
 yarn check-format                           # Prettier
 yarn knip                                   # Unused files/exports/dependencies
-./build_scripts/CommitCheck.sh              # All of the above, as CI runs them. Slow, use only for final check.
+yarn commit-check                           # All of the above, as CI runs them. Slow, use only for final check.
 ```
 
 - When addressing linter errors, run `yarn lint --fix` to automatically fix issues where possible.
@@ -84,6 +93,7 @@ yarn knip                                   # Unused files/exports/dependencies
 - Follow clean design principles and single responsibility.
 - Annotate variables, functions, and components with types.
 - Avoid reinventing the wheel; use existing libraries and components where possible.
+- Extract a shared function, hook or component instead of copy-pasting code.
 - Source files carry the Apache 2.0 license header (copy it from a neighboring file).
 - Follow Google TypeScript Style Guide and Airbnb React/JSX Style Guide. Format with prettier and lint with ESLint.
 - Use camelCase for variable and function names, PascalCase for React components, and UPPER_CASE for constants.
@@ -91,13 +101,17 @@ yarn knip                                   # Unused files/exports/dependencies
 - Use TypeScript types and interfaces to define props and state. Avoid heavy casts unless absolutely necessary.
 - Prefer existing DOM and library types (e.g. `KeyboardEvent["key"]`) over a bare `string` or `number`.
 - Fix the root cause, not the symptom. For example, add the missing prop or callback instead of remounting with `key`.
-- Never disable an error from linting, type-checking, or a scanning tool (`eslint-disable`, `@ts-ignore`,
-  `@ts-expect-error`) unless there's no way to fix it. Fix the root cause instead.
+- Fix errors from linting, type-checking, or a scanning tool at the root cause. Resort to disabling them with
+  directives like `eslint-disable`, `@ts-ignore`, `@ts-expect-error` or `prettier-ignore` only when there is no
+  better option.
+- Keep all code comments brief, written in Standard Technical English.
 - Write comments that say what the code does, not what it replaced ("now does X instead of Y").
 - Delete code your change leaves unused.
 - Ask before changing user-facing copy.
+- Fix dependency issues at the source: bump the direct dependency where it's declared (a workspace `package.json`, or
+  the `default` catalog in `.yarnrc.yml`), then run `yarn install`. Add a scoped `resolutions` entry in the root
+  `package.json` only when no direct bump fixes it. `yarn.lock` is always regenerated by `yarn install`, never edited.
 - Check UI changes in both light and dark themes.
-- Never use em dashes in code, comments, commit messages, PRs, or issues.
 
 ## Testing Guidelines
 
@@ -112,12 +126,15 @@ yarn knip                                   # Unused files/exports/dependencies
   Zustand stores are module singletons and are not reset automatically, so reset the ones a test touches.
 - Coverage thresholds are enforced (`yarn test --coverage`, used by CommitCheck and CI).
 - jsdom does no layout, so visual problems (overlap, clipping, z-order) won't show up in tests.
-- Never change production code to make a test pass or raise coverage. Test ids and selectors are the only exception.
-- Don't copy-paste near-duplicate tests. Use `it.each` or a helper.
+- Change tests, not production code, to make a test pass or raise coverage. Test ids and selectors are the only
+  exception.
+- Use `it.each` or a helper for near-duplicate tests.
 - Name tests for what the user sees or does, not for props or handlers.
 - Query by role and accessible name, not test id. If an element has no accessible name, add an `aria-label`.
-- Don't wrap `getBy*` in `toBeInTheDocument()`. `getBy*` already throws when the element is missing.
-- Prefer `userEvent` over `fireEvent`.
+- Use `getBy*`, `getAllBy*`, `findBy*` and `findAllBy*` results directly. They already throw when nothing matches,
+  so wrapping them in `toBeInTheDocument()` adds nothing.
+- Use `userEvent` when the test is about the mechanics of typing or clicking. Otherwise `fireEvent` is fine and
+  faster. It's a judgment call.
 - Use `toHaveBeenCalledWith` and similar matchers, not `mock.calls`.
 - Use `vi.mocked()` instead of casting mocks.
 - Use the constants the code exports instead of retyping string literals.
@@ -125,19 +142,22 @@ yarn knip                                   # Unused files/exports/dependencies
 
 ## Git & Pull Requests
 
-- Never commit to `main`.
+- Before pushing, run `yarn commit-check` and make sure it passes.
 - Open PRs as drafts.
 - Keep commit messages short and in plain text.
 - PR descriptions describe the final change against the base branch, not how it got there.
-- Don't add extra line breaks at the end of PR descriptions.
-- Don't hard-wrap PR descriptions, comments, or issues. GitHub wraps them.
-- Don't @-mention people in PR descriptions.
+- End PR descriptions on the last line of text, with no trailing blank lines.
+- Don't hard-wrap PR descriptions, comments, and issues. GitHub renders each newline as a line break, so text
+  wrapped at a fixed width shows up as short, ragged lines.
 - In PRs, comments, and issues, state only what you verified.
-- Don't treat a README, doc, or PR description as proof of how something works. Read the code, workflow, or
-  script, or run it.
+- Confirm how something works by reading the code, workflow, or script, or by running it. A README, doc, or PR
+  description is not proof.
+- If a README or other doc is out of sync with the code (for example, it names a function that no longer exists),
+  point it out and offer to update it.
 
-## Guardrails & Anti-Patterns
+## Guardrails
 
-- Explicit "Do Not" rules for common LLM mistakes in this repo:
-    - Don't edit `packages/ui-common/generated/` by hand. Run `yarn generate` instead.
-    - Don't edit `yarn.lock` by hand.
+Common LLM mistakes in this repo, and what to do instead:
+
+- To change `packages/ui-common/generated/`, run `yarn generate`. The files are generated, not hand-edited.
+- To change dependencies, edit `package.json` or the catalog and run `yarn install`, which regenerates `yarn.lock`.
