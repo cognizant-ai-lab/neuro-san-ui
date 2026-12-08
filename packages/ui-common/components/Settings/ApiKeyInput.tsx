@@ -17,6 +17,7 @@ import {FadingCheckmark, useCheckmarkFade} from "./FadingCheckmark"
 import InfoTip from "./InfoTip"
 import {isKeyValidationFailure, KeyValidationFailure, KeyValidationResult} from "../../controller/llm/Providers"
 import {LLMProvider} from "../../state/Settings"
+import {SHEEN_RADIUS} from "../../Theme/sheen"
 import {ConfirmationModal} from "../Common/ConfirmationModal"
 import {StatusLight} from "../Common/StatusLight"
 
@@ -28,10 +29,18 @@ export type ProviderLogo = string | ComponentType<SvgIconProps>
  */
 const normalizeEndpoint = (url: string): string => url.trim().replace(/\/+$/u, "")
 
-// A row under the key input, lined up with it past the logo and vendor name
-const SubRow: FC<{children: ReactNode}> = ({children}) => (
-    <Box sx={{display: "flex", alignItems: "center", columnGap: 1, width: "100%"}}>
-        <Box sx={{width: 25 + 90 + 12, flexShrink: 0}} />
+// A row under the key line, in the key field's grid column so it starts where the field does
+const SubRow: FC<{children: ReactNode; textInset?: boolean}> = ({children, textInset}) => (
+    <Box
+        sx={{
+            gridColumn: 3,
+            display: "flex",
+            alignItems: "center",
+            columnGap: 1,
+            // Text lines start past the field's rounded corner, where its border runs straight
+            paddingLeft: textInset ? `${SHEEN_RADIUS}px` : undefined,
+        }}
+    >
         {children}
     </Box>
 )
@@ -180,8 +189,9 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
         <Box
             data-testid={`${id}-input`}
             sx={{
-                display: "flex",
-                flexWrap: "wrap",
+                display: "grid",
+                // Logo, vendor name, then the key line and the rows under it
+                gridTemplateColumns: "auto auto minmax(0, 1fr)",
                 alignItems: "center",
                 width: "100%",
                 minWidth: 0,
@@ -228,94 +238,96 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                 {vendor}
             </FormLabel>
 
-            <TextField
-                aria-labelledby={`${id}-label`}
-                autoComplete="off"
-                onChange={handleValueChange}
-                placeholder={placeholder}
-                size="small"
-                slotProps={{
-                    input: {
-                        endAdornment: (
-                            <InputAdornment position="end">
-                                <Tooltip title={showKey ? "Hide API key" : "Show API key"}>
-                                    {/*"span" required for tooltip when child is disabled. See:*/}
-                                    {/*https://github.com/mui/material-ui/issues/8416*/}
-                                    <span>
-                                        <IconButton
-                                            aria-label="toggle key visibility"
-                                            disabled={!inputValue}
-                                            onClick={() => setShowKey(!showKey)}
-                                            onMouseDown={(e) => e.preventDefault()}
-                                            size="small"
-                                        >
-                                            {showKey ? (
-                                                <VisibilityOff fontSize="small" />
-                                            ) : (
-                                                <Visibility fontSize="small" />
-                                            )}
-                                        </IconButton>
-                                    </span>
-                                </Tooltip>
-                                <IconButton
-                                    aria-label="Clear input"
-                                    edge="end"
-                                    onClick={handleClearInput}
-                                    size="small"
-                                >
-                                    <ClearIcon fontSize="small" />
-                                </IconButton>
-                            </InputAdornment>
-                        ),
-                    },
-                }}
-                sx={{flex: 1}}
-                // Type depends on whether we're showing or hiding the key
-                type={showKey ? "text" : "password"}
-                value={inputValue}
-                variant="outlined"
-            />
-            <StatusLight
-                id={`${id}-status-light`}
-                statusValue={keyValidated === null ? "unknown" : keyValidated ? "green" : "red"}
-            />
-            <Button
-                disabled={disableActions}
-                loading={isValidating}
-                onClick={handleOnTest}
-                size="small"
-                variant="contained"
-            >
-                Test
-            </Button>
-            <Button
-                loading={isValidating}
-                onClick={async () => {
-                    setIsValidating(true)
-                    try {
-                        await onSave(inputValue, endpointValue)
-                    } finally {
-                        setIsValidating(false)
-                    }
-                }}
-                size="small"
-                variant="contained"
-                disabled={disableActions}
-            >
-                Save
-            </Button>
-            <Button
-                onClick={() => setConfirmationDialogOpen(true)}
-                size="small"
-                variant="contained"
-                disabled={!persistedValue || isValidating}
-            >
-                Forget
-            </Button>
-            {/* On the key line, so they stay level with the key when the base URL lines show below it */}
-            <FadingCheckmark show={checkmark.show} />
-            <Box sx={{flexShrink: 0, ml: 0.5}}>
-                <InfoTip title={tooltip} />
+            <Box sx={{display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.5, rowGap: 1, minWidth: 0}}>
+                <TextField
+                    aria-labelledby={`${id}-label`}
+                    autoComplete="off"
+                    onChange={handleValueChange}
+                    placeholder={placeholder}
+                    size="small"
+                    slotProps={{
+                        input: {
+                            endAdornment: (
+                                <InputAdornment position="end">
+                                    <Tooltip title={showKey ? "Hide API key" : "Show API key"}>
+                                        {/*"span" required for tooltip when child is disabled. See:*/}
+                                        {/*https://github.com/mui/material-ui/issues/8416*/}
+                                        <span>
+                                            <IconButton
+                                                aria-label="toggle key visibility"
+                                                disabled={!inputValue}
+                                                onClick={() => setShowKey(!showKey)}
+                                                onMouseDown={(e) => e.preventDefault()}
+                                                size="small"
+                                            >
+                                                {showKey ? (
+                                                    <VisibilityOff fontSize="small" />
+                                                ) : (
+                                                    <Visibility fontSize="small" />
+                                                )}
+                                            </IconButton>
+                                        </span>
+                                    </Tooltip>
+                                    <IconButton
+                                        aria-label="Clear input"
+                                        edge="end"
+                                        onClick={handleClearInput}
+                                        size="small"
+                                    >
+                                        <ClearIcon fontSize="small" />
+                                    </IconButton>
+                                </InputAdornment>
+                            ),
+                        },
+                    }}
+                    sx={{flex: 1}}
+                    // Type depends on whether we're showing or hiding the key
+                    type={showKey ? "text" : "password"}
+                    value={inputValue}
+                    variant="outlined"
+                />
+                <StatusLight
+                    id={`${id}-status-light`}
+                    statusValue={keyValidated === null ? "unknown" : keyValidated ? "green" : "red"}
+                />
+                <Button
+                    disabled={disableActions}
+                    loading={isValidating}
+                    onClick={handleOnTest}
+                    size="small"
+                    variant="contained"
+                >
+                    Test
+                </Button>
+                <Button
+                    loading={isValidating}
+                    onClick={async () => {
+                        setIsValidating(true)
+                        try {
+                            await onSave(inputValue, endpointValue)
+                        } finally {
+                            setIsValidating(false)
+                        }
+                    }}
+                    size="small"
+                    variant="contained"
+                    disabled={disableActions}
+                >
+                    Save
+                </Button>
+                <Button
+                    onClick={() => setConfirmationDialogOpen(true)}
+                    size="small"
+                    variant="contained"
+                    disabled={!persistedValue || isValidating}
+                >
+                    Forget
+                </Button>
+                {/* On the key line, so they stay level with the key when the base URL lines show below it */}
+                <FadingCheckmark show={checkmark.show} />
+                <Box sx={{flexShrink: 0, ml: 0.5}}>
+                    <InfoTip title={tooltip} />
+                </Box>
             </Box>
             {hasEndpoint && editingEndpoint ? (
                 <>
@@ -355,7 +367,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                             Done
                         </Button>
                     </SubRow>
-                    <SubRow>
+                    <SubRow textInset>
                         <Typography
                             color="text.secondary"
                             variant="body2"
@@ -366,7 +378,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                 </>
             ) : null}
             {hasEndpoint && !editingEndpoint ? (
-                <SubRow>
+                <SubRow textInset>
                     {endpointValue && endpointValue === persistedEndpoint ? (
                         <CheckIcon
                             color="success"
@@ -406,7 +418,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                 </SubRow>
             ) : null}
             {showConflict ? (
-                <SubRow>
+                <SubRow textInset>
                     <Typography
                         color="error"
                         role="alert"
@@ -418,7 +430,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                 </SubRow>
             ) : null}
             {onSaveUnverified && !disableActions ? (
-                <Box sx={{display: "flex", gap: 1, width: "100%", justifyContent: "flex-end"}}>
+                <Box sx={{gridColumn: "1 / -1", display: "flex", gap: 1, justifyContent: "flex-end"}}>
                     <Button
                         onClick={() => onResultChange?.(vendor, null)}
                         size="small"
