@@ -29,6 +29,7 @@ import {
     SHEEN_EASE,
     SHEEN_FONT_BODY,
     SHEEN_FONT_DISPLAY,
+    SHEEN_GLOBAL_STYLES,
     SHEEN_LIGHT,
     SHEEN_RADIUS,
     SHEEN_RADIUS_SURFACE,
@@ -103,12 +104,39 @@ export const createAppTheme = (primary?: string | null, secondary?: string | nul
         components: {
             MuiCssBaseline: {
                 styleOverrides: (theme: Theme) => ({
+                    ...SHEEN_GLOBAL_STYLES,
+                    // Icon font used for the arrow ligature on the splash page launch button
+                    "@font-face": {
+                        fontFamily: '"Cognizant-Icons"',
+                        src:
+                            'url("/icons/Cognizant-Icons.ttf?fo68q0") format("truetype"), ' +
+                            'url("/icons/Cognizant-Icons.svg?fo68q0#Cognizant-Icons") format("svg"), ' +
+                            'url("/icons/Cognizant-Icons.woff") format("woff")',
+                        fontWeight: "normal",
+                        fontStyle: "normal",
+                        fontDisplay: "block",
+                    },
+                    html: {
+                        height: "100%",
+                    },
                     body: {
+                        display: "flex",
+                        flexDirection: "column",
+                        height: "100%",
+                        minHeight: "100vh",
+                        overflowX: "hidden",
                         backgroundColor: theme.vars?.palette.background.default,
                         color: theme.vars?.palette.text.primary,
                         fontFamily: SHEEN_FONT_BODY,
                         fontFeatureSettings: '"cv11", "ss01", "ss03"',
                         isolation: "isolate",
+                    },
+                    // Every element from the root down to the page needs a height for full-height layouts
+                    "#__next, #unileaf": {
+                        display: "flex",
+                        flexDirection: "column",
+                        flex: 1,
+                        height: "100%",
                     },
                     // Aurora mesh behind everything. Deliberately static, and no blur filter (the radial gradients
                     // are already soft): a drifting or filtered full-screen layer is costly to repaint on every frame.
