@@ -179,29 +179,40 @@ describe("ByokDialog", () => {
             expect(useSettingsStore.getState().settings.apiEndpoints["LLM Router"]).toBe(ROUTER_ENDPOINT)
         })
 
-        it("won't test or save a router key without its URL", async () => {
+        // A router key with no URL to save it with, set up in each of these ways
+        const MISSING_URL_CASES = [
+            {
+                case: "a new router key has no URL",
+                setup: async () => {
+                    const keyInput = within(getRouterRow()).getByPlaceholderText("sk-...")
+                    await user.click(keyInput)
+                    await user.paste(ROUTER_KEY)
+                },
+                savedKey: undefined,
+                savedEndpoint: undefined,
+            },
+            {
+                case: "a saved router's URL is cleared",
+                setup: async () => {
+                    await editRouterUrl()
+                    const clearButton = within(getRouterRow()).getByRole("button", {name: "Clear LLM Router base URL"})
+                    await user.click(clearButton)
+                },
+                savedKey: TEST_API_KEY,
+                savedEndpoint: ROUTER_ENDPOINT,
+            },
+        ]
+
+        it.each(MISSING_URL_CASES)("won't test or save from the row when $case", async ({setup, savedKey}) => {
+            if (savedKey) {
+                storeKey("LLM Router")
+            }
             render(<ByokDialog id="test-byok-dialog" />)
-            const routerRow = getRouterRow()
-            const keyInput = within(routerRow).getByPlaceholderText("sk-...")
 
-            await user.click(keyInput)
-            await user.paste(ROUTER_KEY)
+            await setup()
 
-            expect(within(routerRow).getByRole("button", {name: "Test"})).toBeDisabled()
-            expect(within(routerRow).getByRole("button", {name: "Save"})).toBeDisabled()
-        })
-
-        it("won't save a saved router key once its URL is cleared", async () => {
-            storeKey("LLM Router")
-            render(<ByokDialog id="test-byok-dialog" />)
-            await editRouterUrl()
-            const routerRow = getRouterRow()
-            const clearButton = within(routerRow).getByRole("button", {name: "Clear LLM Router base URL"})
-
-            await user.click(clearButton)
-
-            expect(within(routerRow).getByRole("textbox", {name: "LLM Router base URL"})).toHaveValue("")
-            expect(within(routerRow).getByRole("button", {name: "Save"})).toBeDisabled()
+            expect(within(getRouterRow()).getByRole("button", {name: "Test"})).toBeDisabled()
+            expect(within(getRouterRow()).getByRole("button", {name: "Save"})).toBeDisabled()
         })
 
         it("saves neither the router key nor its URL when the key fails its test", async () => {
@@ -216,74 +227,46 @@ describe("ByokDialog", () => {
             expect(screen.getByRole("textbox", {name: "LLM Router base URL"})).toHaveValue(ROUTER_ENDPOINT)
         })
 
-        it("lets the user save a new URL for a saved router key", async () => {
+        it.each([
+            {
+                path: "the row's Save button",
+                save: () => user.click(within(getRouterRow()).getByRole("button", {name: "Save"})),
+                closes: false,
+            },
+            {
+                path: "the unsaved changes prompt",
+                save: async () => {
+                    await user.click(screen.getByRole("button", {name: "close"}))
+                    await user.click(screen.getByRole("button", {name: "Save changes"}))
+                },
+                closes: true,
+            },
+        ])("saves a new URL for a saved router key from $path", async ({save, closes}) => {
             const NEW_ENDPOINT = "https://other-router.example.com/v1"
             global.fetch = mockFetch({}, true)
+            const onCloseMock = vi.fn()
             storeKey("LLM Router")
-            render(<ByokDialog id="test-byok-dialog" />)
+            render(
+                <ByokDialog
+                    id="test-byok-dialog"
+                    onClose={onCloseMock}
+                />
+            )
             await editRouterUrl()
             const routerRow = getRouterRow()
             const clearButton = within(routerRow).getByRole("button", {name: "Clear LLM Router base URL"})
             const urlInput = within(routerRow).getByRole("textbox", {name: "LLM Router base URL"})
-            const saveButton = within(routerRow).getByRole("button", {name: "Save"})
-            expect(saveButton).toBeDisabled()
 
             await user.click(clearButton)
             await user.click(urlInput)
             await user.paste(NEW_ENDPOINT)
-            await user.click(saveButton)
+            await save()
 
+            await waitFor(() =>
+                expect(useSettingsStore.getState().settings.apiEndpoints["LLM Router"]).toBe(NEW_ENDPOINT)
+            )
             expect(global.fetch).toHaveBeenCalledWith(`${NEW_ENDPOINT}/models`, expect.anything())
-            expect(useSettingsStore.getState().settings.apiEndpoints["LLM Router"]).toBe(NEW_ENDPOINT)
-        })
-
-        it("asks about unsaved changes when only the router URL changed", async () => {
-            const onCloseMock = vi.fn()
-            storeKey("LLM Router")
-            render(
-                <ByokDialog
-                    id="test-byok-dialog"
-                    onClose={onCloseMock}
-                />
-            )
-            await editRouterUrl()
-            const urlInput = screen.getByRole("textbox", {name: "LLM Router base URL"})
-            const closeButton = screen.getByRole("button", {name: "close"})
-
-            await user.click(urlInput)
-            await user.paste("/extra")
-            await user.click(closeButton)
-
-            expect(onCloseMock).not.toHaveBeenCalled()
-            screen.getByText("Unsaved Changes")
-        })
-
-        it("saves a changed router URL from the unsaved changes prompt and closes", async () => {
-            const NEW_ENDPOINT = "https://other-router.example.com/v1"
-            global.fetch = mockFetch({}, true)
-            const onCloseMock = vi.fn()
-            storeKey("LLM Router")
-            render(
-                <ByokDialog
-                    id="test-byok-dialog"
-                    onClose={onCloseMock}
-                />
-            )
-            await editRouterUrl()
-            const routerRow = getRouterRow()
-            const clearButton = within(routerRow).getByRole("button", {name: "Clear LLM Router base URL"})
-            const urlInput = within(routerRow).getByRole("textbox", {name: "LLM Router base URL"})
-            const closeButton = screen.getByRole("button", {name: "close"})
-
-            await user.click(clearButton)
-            await user.click(urlInput)
-            await user.paste(NEW_ENDPOINT)
-            await user.click(closeButton)
-            const saveChangesButton = screen.getByRole("button", {name: "Save changes"})
-            await user.click(saveChangesButton)
-
-            await waitFor(() => expect(onCloseMock).toHaveBeenCalledTimes(1))
-            expect(useSettingsStore.getState().settings.apiEndpoints["LLM Router"]).toBe(NEW_ENDPOINT)
+            expect(onCloseMock).toHaveBeenCalledTimes(closes ? 1 : 0)
         })
 
         it("shows a saved router URL as a summary line until Edit is clicked", async () => {
@@ -333,28 +316,7 @@ describe("ByokDialog", () => {
             within(routerRow).getByText("Not set")
         })
 
-        it.each([
-            {
-                case: "a new router key has no URL",
-                setup: async () => {
-                    const keyInput = within(getRouterRow()).getByPlaceholderText("sk-...")
-                    await user.click(keyInput)
-                    await user.paste(ROUTER_KEY)
-                },
-                savedKey: undefined,
-                savedEndpoint: undefined,
-            },
-            {
-                case: "a saved router's URL is cleared",
-                setup: async () => {
-                    await editRouterUrl()
-                    const clearButton = within(getRouterRow()).getByRole("button", {name: "Clear LLM Router base URL"})
-                    await user.click(clearButton)
-                },
-                savedKey: TEST_API_KEY,
-                savedEndpoint: ROUTER_ENDPOINT,
-            },
-        ])(
+        it.each(MISSING_URL_CASES)(
             "won't test or save from the unsaved changes prompt when $case",
             async ({setup, savedKey, savedEndpoint}) => {
                 global.fetch = mockFetch({}, true)
