@@ -16,7 +16,6 @@ limitations under the License.
 
 import "@fontsource-variable/inter"
 import "@fontsource-variable/newsreader"
-import "../styles/globals.css"
 import "@xyflow/react/dist/style.css"
 
 import type {EnvironmentResponse} from "./api/environment/Types"

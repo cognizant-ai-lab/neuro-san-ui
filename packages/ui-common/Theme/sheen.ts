@@ -19,8 +19,8 @@ limitations under the License.
 // glows, specular glass surfaces with gradient hairlines, aurora mesh + film grain.
 // The tokens live in the MUI palette (palette.sheen) so that, with CSS theme variables enabled, they are emitted as
 // --mui-palette-sheen-* variables and flip automatically with the active color scheme.
-// Keyframes referenced here (sheenSpin, sheenShimmer) and the --sheen-angle custom property
-// are defined in apps/main/styles/globals.css.
+// Keyframes referenced here (sheenSpin, sheenShimmer) and the --sheen-angle custom property are defined in
+// SHEEN_GLOBAL_STYLES, which the theme must include in its MuiCssBaseline overrides.
 
 import type {CSSObject, Theme} from "@mui/material/styles"
 
@@ -282,3 +282,29 @@ export const shimmerOnHover = (): CSSObject => ({
         animation: "sheenShimmer 0.9s ease",
     },
 })
+
+/**
+ * Global at-rules the sheen helpers and components reference by name: the animatable --sheen-angle property and the
+ * sheenSpin, sheenShimmer and sheenRise keyframes. Spread into the theme's MuiCssBaseline styleOverrides.
+ */
+export const SHEEN_GLOBAL_STYLES: CSSObject = {
+    // Animatable angle for rotating conic-gradient borders. Emotion drops boolean values, so `inherits` is a string.
+    "@property --sheen-angle": {
+        syntax: '"<angle>"',
+        initialValue: "0deg",
+        inherits: "false",
+    },
+    "@keyframes sheenSpin": {
+        to: {"--sheen-angle": "360deg"},
+    },
+    // Light sweep across buttons on hover
+    "@keyframes sheenShimmer": {
+        from: {transform: "translateX(-120%)"},
+        to: {transform: "translateX(120%)"},
+    },
+    // Entrance: fade + rise + un-blur
+    "@keyframes sheenRise": {
+        from: {opacity: 0, transform: "translateY(16px)", filter: "blur(6px)"},
+        to: {opacity: 1, transform: "none", filter: "none"},
+    },
+}

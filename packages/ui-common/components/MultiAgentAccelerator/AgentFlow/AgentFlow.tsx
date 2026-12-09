@@ -493,6 +493,7 @@ export const AgentFlow: FC<AgentFlowProps> = ({
                 },
 
                 "& .react-flow__panel": {
+                    background: "transparent",
                     color: themeVars.palette.text.primary,
                 },
 
