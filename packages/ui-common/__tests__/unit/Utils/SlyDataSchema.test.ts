@@ -22,7 +22,7 @@ Unit tests for the sly_data_schema helpers
 import {describe, expect, it, vi} from "vitest"
 
 import {withStrictMocks} from "../../../../../__tests__/common/strictMocks"
-import {buildSlyDataTemplate, describeSlyDataSchema} from "../../../utils/SlyDataSchema"
+import {buildSlyDataTemplate, describeSlyDataSchema, getLlmConfigFields} from "../../../utils/SlyDataSchema"
 
 // The schema of neuro-san's math_guy example network: two required scalars
 const MATH_GUY_SCHEMA = {
@@ -225,5 +225,23 @@ describe("buildSlyDataTemplate", () => {
         }
         expect(depth).toBeLessThan(10)
         expect(depth).toBeGreaterThan(0)
+    })
+})
+
+describe("getLlmConfigFields", () => {
+    withStrictMocks()
+
+    it.each([
+        ["a network that requires llm_config", BYOK_SCHEMA, ["openai_api_key"]],
+        [
+            "a network that requires llm_config and other keys",
+            {...BYOK_SCHEMA, required: ["llm_config", "running_cost"]},
+            ["openai_api_key"],
+        ],
+        ["a network that doesn't require llm_config", {...BYOK_SCHEMA, required: ["running_cost"]}, []],
+        ["a network with no schema", undefined, []],
+        ["an unusable schema", 42, []],
+    ])("lists the BYOK fields for %s", (_label: string, schema: unknown, expected: string[]) => {
+        expect(getLlmConfigFields(schema)).toStrictEqual(expected)
     })
 })
