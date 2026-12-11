@@ -19,8 +19,8 @@ import {MUIAlert} from "../../Common/MUIAlert"
 interface ConversationProps {
     readonly id: string
     readonly includeAgentMessages?: boolean
-    // Whether the latest response is still streaming in (shows a caret at the end of it)
-    readonly isStreaming?: boolean
+    // Whether the LLM response is still streaming in (shows a caret at the end of the latest response)
+    readonly isAwaitingLlm?: boolean
     readonly shouldWrapOutput: boolean
     readonly turns: ConversationTurn[]
 }
@@ -203,7 +203,7 @@ const formatTurnContent = (turn: ConversationTurn): string => {
 export const Conversation: FC<ConversationProps> = ({
     id,
     includeAgentMessages = false,
-    isStreaming = false,
+    isAwaitingLlm = false,
     shouldWrapOutput,
     turns,
 }) => {
@@ -292,7 +292,7 @@ export const Conversation: FC<ConversationProps> = ({
     return (
         <FormattedMarkdown
             id={`${id}-conversation`}
-            isStreaming={isStreaming}
+            isAwaitingLlm={isAwaitingLlm}
             nodesList={nodesList}
             style={syntaxStyle}
             sx={conversationSx}

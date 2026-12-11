@@ -1093,6 +1093,7 @@ describe("MultiAgentAccelerator", () => {
             // Need to simulate starting the stream to trigger the popover for the Agent Network Designer
             vi.spyOn(console, "debug").mockImplementation(vi.fn())
             await act(async () => {
+                setIsAwaitingLlm(true)
                 onStreamingStarted()
             })
 
@@ -1111,6 +1112,7 @@ describe("MultiAgentAccelerator", () => {
 
             // Simulate streaming end to close the popover
             await act(async () => {
+                setIsAwaitingLlm(false)
                 onStreamingComplete()
             })
 
@@ -1128,6 +1130,7 @@ describe("MultiAgentAccelerator", () => {
             // Need to simulate starting the stream to trigger the popover for the Agent Network Designer
             vi.spyOn(console, "debug").mockImplementation(vi.fn())
             await act(async () => {
+                setIsAwaitingLlm(true)
                 onStreamingStarted()
             })
 

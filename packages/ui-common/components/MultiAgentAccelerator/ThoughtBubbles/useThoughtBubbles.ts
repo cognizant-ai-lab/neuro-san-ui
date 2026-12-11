@@ -63,7 +63,7 @@ interface RenderableThoughtBubble {
 interface UseThoughtBubblesOptions {
     readonly agentsInNetwork: readonly ConnectivityInfo[]
     readonly conversations?: AgentConversation[] | null
-    readonly isStreaming?: boolean
+    readonly isAwaitingLlm?: boolean
 }
 
 interface UseThoughtBubblesResult {
@@ -235,7 +235,7 @@ const measureLines = (
 export const useThoughtBubbles = ({
     agentsInNetwork,
     conversations,
-    isStreaming = false,
+    isAwaitingLlm = false,
 }: UseThoughtBubblesOptions): UseThoughtBubblesResult => {
     //#region: Bubble list
 
@@ -260,13 +260,13 @@ export const useThoughtBubbles = ({
     }, [conversations])
 
     // Clear the bubbles when streaming ends
-    const wasStreamingRef = useRef(isStreaming)
+    const wasAwaitingLlmRef = useRef(isAwaitingLlm)
     useEffect(() => {
-        if (wasStreamingRef.current && !isStreaming) {
+        if (wasAwaitingLlmRef.current && !isAwaitingLlm) {
             setEntries([])
         }
-        wasStreamingRef.current = isStreaming
-    }, [isStreaming])
+        wasAwaitingLlmRef.current = isAwaitingLlm
+    }, [isAwaitingLlm])
 
     //#endregion: Bubble list
 
@@ -293,17 +293,17 @@ export const useThoughtBubbles = ({
     //#region: Expiry
 
     // Refs so the expiry interval is created once and reads the latest values
-    const isStreamingRef = useRef(isStreaming)
+    const isAwaitingLlmRef = useRef(isAwaitingLlm)
     const hoveredBubbleIdRef = useRef(hoveredBubbleId)
     useEffect(() => {
-        isStreamingRef.current = isStreaming
+        isAwaitingLlmRef.current = isAwaitingLlm
         hoveredBubbleIdRef.current = hoveredBubbleId
     })
 
     // Remove expired bubbles while streaming; the hovered bubble never expires
     useEffect(() => {
         const interval = setInterval(() => {
-            if (!isStreamingRef.current) return
+            if (!isAwaitingLlmRef.current) return
             const now = Date.now()
             setEntries((prev) => removeExpired(prev, hoveredBubbleIdRef.current, now))
         }, EXPIRY_CHECK_INTERVAL_MS)
@@ -466,7 +466,7 @@ export const useThoughtBubbles = ({
         resizeObserver.observe(document.body)
         window.addEventListener("resize", schedule)
 
-        if (isStreaming) {
+        if (isAwaitingLlm) {
             const loop = () => {
                 updateAllLines()
                 streamingFrame = requestAnimationFrame(loop)
@@ -481,7 +481,7 @@ export const useThoughtBubbles = ({
             resizeObserver.disconnect()
             window.removeEventListener("resize", schedule)
         }
-    }, [isStreaming, updateAllLines])
+    }, [isAwaitingLlm, updateAllLines])
 
     //#endregion: Connecting lines
 

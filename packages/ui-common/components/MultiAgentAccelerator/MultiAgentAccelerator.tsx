@@ -169,9 +169,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
 
     const [isEditingNetwork, setIsEditingNetwork] = useState(false)
 
-    // Indicates whether a response is currently streaming from the server
-    const [isStreaming, setIsStreaming] = useState(false)
-
     const [networks, setNetworks] = useState<readonly AgentInfo[]>([])
 
     // List of known temporary networks (agent reservations) received from the backend
@@ -481,7 +478,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     // Handle external stop button click - stops streaming and exits zen mode
     const handleExternalStop = useCallback(() => {
         chatRef.current?.handleStop()
-        setIsStreaming(false)
     }, [])
 
     useEffect(() => {
@@ -611,13 +607,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         window.addEventListener("keydown", onKeyDown)
         return () => window.removeEventListener("keydown", onKeyDown)
     }, [isAwaitingLlm, handleExternalStop])
-
-    // Effect to exit zen mode when streaming ends
-    useEffect(() => {
-        if (!isAwaitingLlm) {
-            setIsStreaming(false)
-        }
-    }, [isAwaitingLlm])
 
     // Reaper: remove temporary networks that have been expired for more than GRACE_PERIOD_MS
     useEffect(() => {
@@ -787,9 +776,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         // Reset Agent Network Designer preview
         setAgentsInNetworkDesigner([])
 
-        // Mark that streaming has started
-        setIsStreaming(true)
-
         // Collapse outer panels for Zen mode
         if (enableZenMode) {
             startPanelTransition()
@@ -805,7 +791,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         conversationsRef.current = null
         setCurrentConversations(null)
         setAgentsInNetworkDesigner([])
-        setIsStreaming(false)
 
         // Un-collapse outer panels for Zen mode
         if (enableZenMode) {
@@ -972,7 +957,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
                         currentUser={username}
                         isAwaitingLlm={isAwaitingLlm}
                         isEditingNetwork={isEditingNetwork}
-                        isStreaming={isStreaming}
                         isTemporaryNetwork={isSelectedNetworkTemporary}
                         networkDisplayName={networkDisplayName || ""}
                         networkId={isSelectedNetworkTemporary ? selectedNetwork : ""}
@@ -1252,7 +1236,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
      * Only displayed when Agent Network Designer is active.
      */
     const getProgressPopper = () =>
-        isStreaming &&
+        isAwaitingLlm &&
         isNetworkDesignerMode && (
             <Box
                 id="multi-agent-accelerator-network-preview"
@@ -1301,7 +1285,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
                                 agentsInNetwork={agentsInNetworkDesigner}
                                 isAgentNetworkDesignerMode={true}
                                 isAwaitingLlm={false}
-                                isStreaming={false}
                             />
                         ) : (
                             <Typography

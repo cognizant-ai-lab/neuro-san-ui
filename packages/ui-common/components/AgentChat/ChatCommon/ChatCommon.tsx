@@ -212,7 +212,7 @@ export interface ChatCommonProps {
     readonly hasMissingApiKeys?: boolean
 
     /**
-     * The sly_data_schema the selected network's front man advertises, if any. Enables schema hints in the
+     * The sly_data_schema the selected network's frontman advertises, if any. Enables schema hints in the
      * sly_data dialog.
      */
     readonly slyDataSchema?: Record<string, unknown>
@@ -1308,7 +1308,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
                     <Conversation
                         id={id}
                         includeAgentMessages={!givesFinalAnswer(selectedNetwork)}
-                        isStreaming={isAwaitingLlm}
+                        isAwaitingLlm={isAwaitingLlm}
                         shouldWrapOutput={shouldWrapOutput}
                         turns={turns}
                     />

@@ -246,13 +246,13 @@ describe("useThoughtBubbles", () => {
     interface HookProps {
         readonly agentsInNetwork?: ConnectivityInfo[]
         readonly conversations?: AgentConversation[] | null
-        readonly isStreaming?: boolean
+        readonly isAwaitingLlm?: boolean
     }
 
     const renderThoughtBubbles = (initialProps: HookProps) =>
         renderHook(
-            ({agentsInNetwork = [], conversations, isStreaming}: HookProps) =>
-                useThoughtBubbles({agentsInNetwork, conversations, isStreaming}),
+            ({agentsInNetwork = [], conversations, isAwaitingLlm}: HookProps) =>
+                useThoughtBubbles({agentsInNetwork, conversations, isAwaitingLlm}),
             {initialProps}
         )
 
@@ -306,9 +306,9 @@ describe("useThoughtBubbles", () => {
     })
 
     it("Should keep bubbles when conversations go away", () => {
-        const {result, rerender} = renderThoughtBubbles({conversations: [makeConversation("c1")], isStreaming: true})
+        const {result, rerender} = renderThoughtBubbles({conversations: [makeConversation("c1")], isAwaitingLlm: true})
 
-        rerender({conversations: null, isStreaming: true})
+        rerender({conversations: null, isAwaitingLlm: true})
 
         expect(result.current.bubbles).toHaveLength(1)
     })
@@ -330,7 +330,7 @@ describe("useThoughtBubbles", () => {
     })
 
     it("Should expire bubbles after the timeout while streaming", () => {
-        const {result} = renderThoughtBubbles({conversations: [makeConversation("c1")], isStreaming: true})
+        const {result} = renderThoughtBubbles({conversations: [makeConversation("c1")], isAwaitingLlm: true})
 
         advance(THOUGHT_BUBBLE_TIMEOUT_MS - EXPIRY_CHECK_INTERVAL_MS)
         expect(result.current.bubbles).toHaveLength(1)
@@ -340,7 +340,7 @@ describe("useThoughtBubbles", () => {
     })
 
     it("Should not expire bubbles while not streaming", () => {
-        const {result} = renderThoughtBubbles({conversations: [makeConversation("c1")], isStreaming: false})
+        const {result} = renderThoughtBubbles({conversations: [makeConversation("c1")], isAwaitingLlm: false})
 
         advance(THOUGHT_BUBBLE_TIMEOUT_MS * 3)
 
@@ -350,7 +350,7 @@ describe("useThoughtBubbles", () => {
     it("Should not expire the hovered bubble, and expire it once the hover clears", () => {
         const {result} = renderThoughtBubbles({
             conversations: [makeConversation("hovered", "Hovered"), makeConversation("other", "Other")],
-            isStreaming: true,
+            isAwaitingLlm: true,
         })
         const hoveredId = getBubbleId(makeConversation("hovered"))
 
@@ -398,59 +398,59 @@ describe("useThoughtBubbles", () => {
         const early = makeConversation("early", "Early")
         const late = makeConversation("late", "Late")
         // Conversations arrive after mount, as they do in the app
-        const {result, rerender} = renderThoughtBubbles({conversations: null, isStreaming: true})
-        rerender({conversations: [early], isStreaming: true})
+        const {result, rerender} = renderThoughtBubbles({conversations: null, isAwaitingLlm: true})
+        rerender({conversations: [early], isAwaitingLlm: true})
 
         advance(THOUGHT_BUBBLE_TIMEOUT_MS / 2)
-        rerender({conversations: [early, late], isStreaming: true})
+        rerender({conversations: [early, late], isAwaitingLlm: true})
         advance(THOUGHT_BUBBLE_TIMEOUT_MS / 2)
 
         // The early bubble expired; a new conversations list containing it must not bring it back
         expect(result.current.bubbles.map(({text}) => text)).toEqual(["Late"])
-        rerender({conversations: [early, late], isStreaming: true})
+        rerender({conversations: [early, late], isAwaitingLlm: true})
         expect(result.current.bubbles.map(({text}) => text)).toEqual(["Late"])
     })
 
     it("Should not re-add expired conversations when mounted with conversations already present", () => {
         const early = makeConversation("early", "Early")
         const late = makeConversation("late", "Late")
-        const {result, rerender} = renderThoughtBubbles({conversations: [early], isStreaming: true})
+        const {result, rerender} = renderThoughtBubbles({conversations: [early], isAwaitingLlm: true})
 
         advance(THOUGHT_BUBBLE_TIMEOUT_MS / 2)
-        rerender({conversations: [early, late], isStreaming: true})
+        rerender({conversations: [early, late], isAwaitingLlm: true})
         advance(THOUGHT_BUBBLE_TIMEOUT_MS / 2)
-        rerender({conversations: [early, late], isStreaming: true})
+        rerender({conversations: [early, late], isAwaitingLlm: true})
 
         expect(result.current.bubbles.map(({text}) => text)).toEqual(["Late"])
     })
 
     it("Should allow conversations to show again once all bubbles are gone", () => {
         const conversation = makeConversation("c1", "Again")
-        const {result, rerender} = renderThoughtBubbles({conversations: [conversation], isStreaming: true})
+        const {result, rerender} = renderThoughtBubbles({conversations: [conversation], isAwaitingLlm: true})
 
         advance(THOUGHT_BUBBLE_TIMEOUT_MS)
         expect(result.current.bubbles).toHaveLength(0)
 
-        rerender({conversations: [conversation], isStreaming: true})
+        rerender({conversations: [conversation], isAwaitingLlm: true})
 
         expect(result.current.bubbles.map(({text}) => text)).toEqual(["Again"])
     })
 
     it("Should clear the bubbles when streaming ends", () => {
         const conversations = [makeConversation("c1")]
-        const {result, rerender} = renderThoughtBubbles({conversations, isStreaming: true})
+        const {result, rerender} = renderThoughtBubbles({conversations, isAwaitingLlm: true})
         expect(result.current.bubbles).toHaveLength(1)
 
-        rerender({conversations, isStreaming: false})
+        rerender({conversations, isAwaitingLlm: false})
 
         expect(result.current.bubbles).toHaveLength(0)
     })
 
     it("Should keep the bubbles when streaming starts", () => {
         const conversations = [makeConversation("c1")]
-        const {result, rerender} = renderThoughtBubbles({conversations, isStreaming: false})
+        const {result, rerender} = renderThoughtBubbles({conversations, isAwaitingLlm: false})
 
-        rerender({conversations, isStreaming: true})
+        rerender({conversations, isAwaitingLlm: true})
 
         expect(result.current.bubbles).toHaveLength(1)
     })
@@ -636,7 +636,7 @@ describe("useThoughtBubbles", () => {
     })
 
     it("Should leave no timers or animation frames running after unmount", () => {
-        const {result, unmount} = renderThoughtBubbles({conversations: [makeConversation("c1")], isStreaming: true})
+        const {result, unmount} = renderThoughtBubbles({conversations: [makeConversation("c1")], isAwaitingLlm: true})
         act(() => result.current.onHoverChange(result.current.bubbles[0].id))
         act(() => result.current.onHoverChange(null))
 
