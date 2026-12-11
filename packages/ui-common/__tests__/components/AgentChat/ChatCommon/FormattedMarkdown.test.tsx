@@ -45,7 +45,7 @@ describe("FormattedMarkdown component tests", () => {
         )
 
         expect(container.querySelector(".formatted-markdown-block")).not.toBeNull()
-        expect(container.querySelector(".formatted-node")).not.toBeNull()
+        screen.getByText("node")
     })
 
     it("Marks only the last block as streaming while streaming", () => {

@@ -159,7 +159,6 @@ export const FormattedMarkdown = ({
     // Wrap each aggregated Markdown block in an element with a stable key (its ordinal), so that a block being
     // streamed into doesn't remount (and re-run its entrance animation) every time its text changes.
     let blockCount = 0
-    let lastIsMarkdown = false
     const pushMarkdownBlock = (text: string, index: number, isLast: boolean) => {
         formattedOutput.push(
             <motion.div
@@ -174,7 +173,6 @@ export const FormattedMarkdown = ({
             </motion.div>
         )
         blockCount += 1
-        lastIsMarkdown = isLast
     }
 
     for (const [i, node] of nodesList.entries()) {
@@ -194,7 +192,6 @@ export const FormattedMarkdown = ({
             formattedOutput.push(
                 <motion.div
                     animate={{opacity: 1, y: 0, scale: 1}}
-                    className="formatted-node"
                     initial={entrance}
                     key={key}
                     layout={reduceMotion ? false : "position"}
@@ -213,7 +210,6 @@ export const FormattedMarkdown = ({
 
     return (
         <Box
-            data-streaming={isAwaitingLlm && lastIsMarkdown ? "true" : undefined}
             id={id}
             sx={sx}
         >
