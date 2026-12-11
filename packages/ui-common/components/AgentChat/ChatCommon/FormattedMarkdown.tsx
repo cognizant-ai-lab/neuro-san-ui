@@ -57,10 +57,10 @@ interface FormattedMarkdownProps {
     readonly wrapLongLines: boolean
 
     /**
-     * Whether the last Markdown block is still being streamed into. That block gets the `is-streaming` class, so a
-     * caret can be painted at the end of its text.
+     * Whether the LLM response is still streaming into the last Markdown block. That block gets the `is-streaming`
+     * class, so a caret can be painted at the end of its text.
      */
-    readonly isStreaming?: boolean
+    readonly isAwaitingLlm?: boolean
 }
 
 // Spring for message entrances; layout animations use it too, so earlier messages glide as the list grows
@@ -79,7 +79,7 @@ export const FormattedMarkdown = ({
     style,
     sx,
     wrapLongLines = false,
-    isStreaming = false,
+    isAwaitingLlm = false,
 }: FormattedMarkdownProps): ReactJSX.Element => {
     const reduceMotion = useReducedMotion()
     const entrance = reduceMotion ? {opacity: 0} : {opacity: 0, y: 14, scale: 0.98}
@@ -164,7 +164,7 @@ export const FormattedMarkdown = ({
         formattedOutput.push(
             <motion.div
                 animate={{opacity: 1, y: 0, scale: 1}}
-                className={`formatted-markdown-block${isLast && isStreaming ? " is-streaming" : ""}`}
+                className={`formatted-markdown-block${isLast && isAwaitingLlm ? " is-streaming" : ""}`}
                 initial={entrance}
                 key={`formatted-markdown-block-${blockCount}`}
                 layout={reduceMotion ? false : "position"}
@@ -213,7 +213,7 @@ export const FormattedMarkdown = ({
 
     return (
         <Box
-            data-streaming={isStreaming && lastIsMarkdown ? "true" : undefined}
+            data-streaming={isAwaitingLlm && lastIsMarkdown ? "true" : undefined}
             id={id}
             sx={sx}
         >

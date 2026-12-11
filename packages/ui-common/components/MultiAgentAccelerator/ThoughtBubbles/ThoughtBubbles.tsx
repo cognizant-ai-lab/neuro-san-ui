@@ -30,8 +30,8 @@ interface ThoughtBubblesProps {
     readonly agentsInNetwork: readonly ConnectivityInfo[]
     /** The current agent conversations. Each one with text and at least two agents becomes a bubble. */
     readonly conversations?: AgentConversation[] | null
-    /** Bubbles expire only while streaming, and are cleared when streaming ends. */
-    readonly isStreaming?: boolean
+    /** Bubbles expire only while awaiting the LLM, and are cleared when the response ends. */
+    readonly isAwaitingLlm?: boolean
     /** Distance (px) to keep bubbles from the right edge of the canvas, e.g. to clear a floating panel */
     readonly rightInset?: number
     /** Distance (px) to keep bubbles from the top edge of the canvas, e.g. to clear the navbar */
@@ -68,7 +68,7 @@ const OverlayContainer = styled("div")({
 export const ThoughtBubbles: FC<ThoughtBubblesProps> = ({
     agentsInNetwork,
     conversations,
-    isStreaming = false,
+    isAwaitingLlm = false,
     rightInset = 0,
     topInset = 0,
 }) => {
@@ -77,7 +77,7 @@ export const ThoughtBubbles: FC<ThoughtBubblesProps> = ({
     const {bubbles, onHoverChange, registerLineRef, registerTextRef} = useThoughtBubbles({
         agentsInNetwork,
         conversations,
-        isStreaming,
+        isAwaitingLlm,
     })
 
     if (!showThoughtBubbles) return null

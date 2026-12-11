@@ -169,7 +169,6 @@ describe("AgentFlow", () => {
         id: "test-flow-id",
         currentConversations: currentConversations2,
         isAwaitingLlm: false,
-        isStreaming: false,
         onSaveAgent: vi.fn(),
     }
 
@@ -379,14 +378,6 @@ describe("AgentFlow", () => {
             expect(radialGuidesAfterClick).not.toBeInTheDocument()
         })
 
-        it("Should handle isStreaming false", () => {
-            const {container} = renderAgentFlowComponent({isStreaming: false})
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
         it("Should render legend and controls when not awaiting LLM", () => {
             const {container} = renderAgentFlowComponent({isAwaitingLlm: false})
 
@@ -474,7 +465,6 @@ describe("AgentFlow", () => {
                             },
                         ]}
                         isAwaitingLlm={false}
-                        isStreaming={false}
                     />
                 </ReactFlowProvider>
             )
@@ -629,14 +619,6 @@ describe("AgentFlow", () => {
             expect(container.querySelector("#radial-layout-button")).not.toBeInTheDocument()
         })
 
-        it("Should render with isStreaming prop", () => {
-            const {container} = renderAgentFlowComponent({isStreaming: true})
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
         it("Should render plasma edges between agents in conversation when isAwaitingLlm is true", () => {
             // agent1 and agent2 are connected in NETWORK (agent1 -> agent2)
             // Placing both in the same conversation with a valid type triggers plasma edges
@@ -690,14 +672,14 @@ describe("AgentFlow", () => {
                 },
             ]
 
-            renderAgentFlowComponent({currentConversations: conversations, isStreaming: true})
+            renderAgentFlowComponent({currentConversations: conversations, isAwaitingLlm: true})
 
             screen.getByTestId(MOCK_THOUGHT_BUBBLES_TEST_ID)
             expect(ThoughtBubbles).toHaveBeenLastCalledWith(
                 {
                     agentsInNetwork: NETWORK,
                     conversations,
-                    isStreaming: true,
+                    isAwaitingLlm: true,
                     rightInset: 0,
                     topInset: 0,
                 },
