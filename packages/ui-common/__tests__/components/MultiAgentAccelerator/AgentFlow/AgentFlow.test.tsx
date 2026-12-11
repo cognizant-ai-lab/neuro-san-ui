@@ -1014,13 +1014,18 @@ describe("AgentFlow", () => {
             )
         })
 
-        it("leaves an empty radial canvas alone", async () => {
+        it("leaves an empty radial canvas alone", () => {
             canvas.nodes = []
+            // Run the framing pass as soon as it is scheduled, so the test sees it every time
+            const requestAnimationFrameSpy = vi
+                .spyOn(window, "requestAnimationFrame")
+                .mockImplementation((callback) => {
+                    callback(0)
+                    return 1
+                })
             renderAgentFlowComponent()
 
-            // Proves the flow has rendered and had a chance to frame
-            await screen.findByRole("button", {name: "Fit View"})
-
+            expect(requestAnimationFrameSpy).toHaveBeenCalled()
             expect(mockSetViewport).not.toHaveBeenCalled()
         })
 
