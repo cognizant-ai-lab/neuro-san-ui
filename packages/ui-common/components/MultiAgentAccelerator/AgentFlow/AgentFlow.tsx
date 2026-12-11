@@ -82,7 +82,6 @@ export interface AgentFlowProps {
     readonly isAwaitingLlm?: boolean
     readonly isAgentNetworkDesignerMode?: boolean
     readonly isEditingNetwork?: boolean
-    readonly isStreaming?: boolean
     readonly isTemporaryNetwork?: boolean
     /** The history key for the currently selected network (used to scope sly_data reads/writes per network). */
     readonly networkId?: string
@@ -159,7 +158,6 @@ export const AgentFlow: FC<AgentFlowProps> = ({
     isAgentNetworkDesignerMode,
     isAwaitingLlm,
     isEditingNetwork,
-    isStreaming,
     isTemporaryNetwork,
     networkDisplayName,
     networkId,
@@ -577,7 +575,7 @@ export const AgentFlow: FC<AgentFlowProps> = ({
                 <ThoughtBubbles
                     agentsInNetwork={agentsInNetwork}
                     conversations={currentConversations}
-                    isStreaming={isStreaming}
+                    isAwaitingLlm={isAwaitingLlm}
                     rightInset={safeRight}
                     topInset={safeTop}
                 />

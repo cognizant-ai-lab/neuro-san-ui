@@ -52,7 +52,7 @@ describe("FormattedMarkdown component tests", () => {
         const {container} = render(
             <FormattedMarkdown
                 id="test-streaming"
-                isStreaming={true}
+                isAwaitingLlm={true}
                 nodesList={["first text", <span key="n">node</span>, "last text"]}
                 style={{}}
                 wrapLongLines={false}
