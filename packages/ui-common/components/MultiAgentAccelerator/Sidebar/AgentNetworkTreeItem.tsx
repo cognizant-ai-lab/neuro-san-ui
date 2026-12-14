@@ -19,13 +19,13 @@ import {useTreeItem} from "@mui/x-tree-view/useTreeItem"
 import {motion} from "motion/react"
 import {FC, useRef} from "react"
 
-import {AgentNetworkTreeItemModel} from "./TreeBuilder"
 import {useEnvironmentStore} from "../../../state/Environment"
 import {usePublishServerUrl} from "../../../state/Publish"
 import {getSheen, SHEEN_EASE, sheenGradient} from "../../../Theme/sheen"
 import {downloadFile} from "../../../utils/File"
 import {getMuiIconName} from "../../../utils/MuiIcons"
 import {PublishIconButton} from "../Publish/PublishIconButton"
+import {AgentNetworkTreeItemModel} from "./TreeBuilder"
 
 //#region Constants
 

@@ -18,6 +18,7 @@ import {styled} from "@mui/material/styles"
 import {motion, useReducedMotion} from "motion/react"
 import {FC, Ref} from "react"
 
+import {getSheen, glassSurface, glowShadow, gradientBorder, SHEEN_EASE, SHEEN_RADIUS} from "../../../Theme/sheen"
 import {
     BUBBLE_DISTANCE_FROM_RIGHT_EDGE,
     BUBBLE_HEIGHT,
@@ -25,7 +26,6 @@ import {
     BUBBLE_STACK_OFFSET_TOP,
     BUBBLE_WIDTH,
 } from "./useThoughtBubbles"
-import {getSheen, glassSurface, glowShadow, gradientBorder, SHEEN_EASE, SHEEN_RADIUS} from "../../../Theme/sheen"
 
 //#region: Types
 
@@ -125,6 +125,8 @@ const TruncatedText = styled("div", {
 })<{isHovered: boolean; isTruncated: boolean}>(({isHovered, isTruncated}) => ({
     display: isHovered && isTruncated ? "block" : "-webkit-box",
     WebkitLineClamp: isHovered && isTruncated ? "unset" : 3,
+    // -webkit-line-clamp needs -webkit-box-orient, which csstype marks deprecated
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
     WebkitBoxOrient: isHovered && isTruncated ? "unset" : ("vertical" as const),
     overflow: "hidden",
     textOverflow: "ellipsis",

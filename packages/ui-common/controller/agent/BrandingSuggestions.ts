@@ -14,11 +14,11 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
+import {getApiKey, useSettingsStore} from "../../state/Settings"
+import {BrandingSuggestions} from "../Types/Branding"
 import {postJsonRequest} from "./common/JsonRequest"
 import BRANDING_SUGGESTER_NETWORK from "./networks/branding_suggester.json"
 import {queryNeuroSanInBrowser} from "./NeuroSanBrowser/Query"
-import {getApiKey, useSettingsStore} from "../../state/Settings"
-import {BrandingSuggestions} from "../Types/Branding"
 
 // Name the branding suggester network runs under in the in-browser neuro-san package
 const BRANDING_SUGGESTER_NAME = "branding_suggester"

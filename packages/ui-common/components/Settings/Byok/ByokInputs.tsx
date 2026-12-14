@@ -17,13 +17,13 @@ limitations under the License.
 import Box from "@mui/material/Box"
 import {FC} from "react"
 
-import {ApiKeysMap, ByokProviderItem} from "./useByokKeyManager"
 import {KeyValidationFailure} from "../../../controller/llm/Providers"
 import {getApiKey, LLMProvider} from "../../../state/Settings"
 import {ApiKeyErrorBanner, ApiKeyFailure} from "../ApiKeyErrorBanner"
 import {ApiKeyInput} from "../ApiKeyInput"
 import {useCheckmarkFade} from "../FadingCheckmark"
 import {SettingsRow} from "../SettingsRow"
+import {ApiKeysMap, ByokProviderItem} from "./useByokKeyManager"
 
 type CheckmarkFade = ReturnType<typeof useCheckmarkFade>
 

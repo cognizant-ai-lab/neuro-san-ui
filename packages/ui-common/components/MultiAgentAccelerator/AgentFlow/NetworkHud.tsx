@@ -24,7 +24,6 @@ import Typography from "@mui/material/Typography"
 import {AnimatePresence, motion, useReducedMotion} from "motion/react"
 import {FC} from "react"
 
-import {ToolbarDivider} from "./ToolbarDivider"
 import {TemporaryNetwork} from "../../../state/TemporaryNetworks"
 import {
     getSheen,
@@ -37,6 +36,7 @@ import {
 } from "../../../Theme/sheen"
 import {getZIndex} from "../../../utils/zIndexLayers"
 import {PublishButton} from "../Publish/PublishButton"
+import {ToolbarDivider} from "./ToolbarDivider"
 
 export type NetworkHudStatus = "idle" | "thinking" | "streaming"
 

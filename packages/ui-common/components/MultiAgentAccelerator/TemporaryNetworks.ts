@@ -1,5 +1,11 @@
 import {keyBy, mergeWith} from "lodash-es"
 
+import {sendNetworkDesignerRequest} from "../../controller/agent/Agent"
+import {ChatMessage, ChatMessageType} from "../../generated/neuro-san/NeuroSanClient"
+import {TemporaryNetwork} from "../../state/TemporaryNetworks"
+import {removeTrailingUuid} from "../../utils/AgentName"
+import {chatMessageFromChunk} from "../AgentChat/Common/Utils"
+import {NotificationType, sendNotification} from "../Common/notification"
 import {
     AGENT_NETWORK_DEFINITION_KEY,
     AGENT_NETWORK_HOCON,
@@ -8,12 +14,6 @@ import {
     DisplayAs,
     TEMPORARY_NETWORK_FOLDER,
 } from "./const"
-import {sendNetworkDesignerRequest} from "../../controller/agent/Agent"
-import {ChatMessage, ChatMessageType} from "../../generated/neuro-san/NeuroSanClient"
-import {TemporaryNetwork} from "../../state/TemporaryNetworks"
-import {removeTrailingUuid} from "../../utils/AgentName"
-import {chatMessageFromChunk} from "../AgentChat/Common/Utils"
-import {NotificationType, sendNotification} from "../Common/notification"
 
 //#region: Types
 
