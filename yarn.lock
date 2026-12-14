@@ -435,8 +435,6 @@ __metadata:
     "@emotion/styled": "npm:11.14.1"
     "@fontsource-variable/inter": "npm:5.2.8"
     "@fontsource-variable/newsreader": "npm:5.2.10"
-    "@langchain/core": "catalog:default"
-    "@langchain/openai": "npm:1.2.5"
     "@mui/material": "catalog:default"
     "@testing-library/dom": "catalog:default"
     "@testing-library/react": "catalog:default"
@@ -1708,19 +1706,6 @@ __metadata:
     "@langchain/langgraph":
       optional: false
   checksum: 10c0/816a8f784b7b49c4b57a7b4acf767e3272240d452a506c201c00d39c1c4b14a36a4846add0755e6dc64638130d5d7e11faa137a71b36e5fc44bab5ddadf44338
-  languageName: node
-  linkType: hard
-
-"@langchain/openai@npm:1.2.5":
-  version: 1.2.5
-  resolution: "@langchain/openai@npm:1.2.5"
-  dependencies:
-    js-tiktoken: "npm:^1.0.12"
-    openai: "npm:^6.18.0"
-    zod: "npm:^3.25.76 || ^4"
-  peerDependencies:
-    "@langchain/core": ^1.0.0
-  checksum: 10c0/0c0e132cbf5d8f3ffd9ad68c67896b0d4e4732883ff63f19dce5933b1b21ed7204e08b01ae1ca587136fc99890809a5c0c9d6927b424b0fdec45a12092f96d44
   languageName: node
   linkType: hard
 
@@ -7898,30 +7883,6 @@ __metadata:
     zod:
       optional: true
   checksum: 10c0/f3b5ede6f96e7008adcc70532c143fd67ce574e4cc5363f023f7e3464e2e403189e86036fe2bc310f459fc0d63fe8d75ee4e158a64e484c26dbcbd82e1d65c52
-  languageName: node
-  linkType: hard
-
-"openai@npm:^6.18.0":
-  version: 6.49.0
-  resolution: "openai@npm:6.49.0"
-  peerDependencies:
-    "@aws-sdk/credential-provider-node": ">=3.972.0 <4"
-    "@smithy/hash-node": ">=4.3.0 <5"
-    "@smithy/signature-v4": ">=5.4.0 <6"
-    ws: ^8.18.0
-    zod: ^3.25 || ^4.0
-  peerDependenciesMeta:
-    "@aws-sdk/credential-provider-node":
-      optional: true
-    "@smithy/hash-node":
-      optional: true
-    "@smithy/signature-v4":
-      optional: true
-    ws:
-      optional: true
-    zod:
-      optional: true
-  checksum: 10c0/c9e748e8a813f948ed925949e857d758505d246d7ec7e939f79cc2ab3383083ccdefff953479afb9dcb0f634cfddb0d442fcf02b6203cc9d6b7c95d3ddbc20ef
   languageName: node
   linkType: hard
 

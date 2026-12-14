@@ -48,9 +48,7 @@ Note: Previous names for this project were UniLEAF and NeuroAI, and those names 
 ## Set up environment variables
 
 - In your project root directory, copy the file `.env.sample` to `.env` and fill in the appropriate values
-  for the keys in the file. Instructions on generating OPENAI_API_KEY are
-  [here](https://platform.openai.com/account/api-keys).  
-  You will need an active account with OpenAI to generate this key.
+  for the keys in the file.
 - Be sure to chmod 600 this .env file to keep secret values secret
 
 ## Run the development server:

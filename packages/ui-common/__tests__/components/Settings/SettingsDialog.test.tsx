@@ -8,6 +8,7 @@ import {mockFetch} from "../../../../../__tests__/common/TestUtils"
 import {NotificationType, sendNotification} from "../../../components/Common/notification"
 import {PUBLISH_SERVER_HOST_LABEL} from "../../../components/Settings/PublishSettings"
 import {SettingsDialog} from "../../../components/Settings/SettingsDialog"
+import {getBrandingSuggestions} from "../../../controller/agent/BrandingSuggestions"
 import {BrandingSuggestions} from "../../../controller/Types/Branding"
 import {useEnvironmentStore} from "../../../state/Environment"
 import {DEFAULT_SETTINGS, getApiKey, LogoSource, useSettingsStore} from "../../../state/Settings"
@@ -16,6 +17,7 @@ import {PALETTES} from "../../../Theme/Palettes"
 // Mock notification system
 vi.mock("../../../components/Common/notification")
 vi.mock("../../../controller/publish/Publish")
+vi.mock("../../../controller/agent/BrandingSuggestions")
 
 // Fading checkmark behavior is covered by FadingCheckmark.test.tsx.
 vi.mock("../../../components/Settings/FadingCheckmark", () => ({
@@ -71,7 +73,7 @@ describe("SettingsDialog", () => {
     }
 
     const mockBrandingResult = () => {
-        global.fetch = mockFetch(BRANDING_SUGGESTIONS_RESPONSE)
+        vi.mocked(getBrandingSuggestions).mockResolvedValue(BRANDING_SUGGESTIONS_RESPONSE)
     }
 
     it("renders the SettingsDialog with default props", async () => {
@@ -1004,10 +1006,9 @@ describe("SettingsDialog", () => {
         )
     })
 
-    it("Handles missing branding values from server", async () => {
-        global.fetch = mockFetch({
-            // Simulate missing values by returning an empty object
-        })
+    it("Handles missing branding values from the branding suggester", async () => {
+        // Simulate missing values by returning an empty object
+        vi.mocked(getBrandingSuggestions).mockResolvedValue({} as BrandingSuggestions)
 
         render(
             <SettingsDialog
@@ -1034,7 +1035,7 @@ describe("SettingsDialog", () => {
 
     it("Handles exception when retrieving branding suggestions", async () => {
         const networkError = "Network error"
-        global.fetch = vi.fn().mockRejectedValue(new Error(networkError))
+        vi.mocked(getBrandingSuggestions).mockRejectedValue(new Error(networkError))
         render(
             <SettingsDialog
                 id="settings-dialog"
@@ -1054,8 +1055,8 @@ describe("SettingsDialog", () => {
         )
     })
 
-    it("Handles null response when retrieving branding suggestions", async () => {
-        global.fetch = mockFetch(null)
+    it("leaves branding unchanged when there are no branding suggestions, as without an OpenAI key", async () => {
+        vi.mocked(getBrandingSuggestions).mockResolvedValue(null)
 
         const customer = "OldCustomer"
 
@@ -1080,7 +1081,7 @@ describe("SettingsDialog", () => {
     })
 
     it("Handles customer but no logo token", async () => {
-        global.fetch = mockFetch(BRANDING_SUGGESTIONS_RESPONSE)
+        mockBrandingResult()
 
         render(
             <SettingsDialog
@@ -1131,7 +1132,6 @@ describe("SettingsDialog", () => {
         })
 
         it("does not apply branding when Enter is pressed with a blank customer name", async () => {
-            global.fetch = vi.fn()
             renderDialog()
 
             const customerInput = screen.getByPlaceholderText(/Company or organization name/u)
@@ -1139,7 +1139,7 @@ describe("SettingsDialog", () => {
             await user.keyboard("{Enter}")
             await user.keyboard("a{Backspace}{Enter}")
 
-            expect(global.fetch).not.toHaveBeenCalled()
+            expect(getBrandingSuggestions).not.toHaveBeenCalled()
         })
 
         it.each(["generic", "auto"] as const)("renders a logo preview for logoSource=%s without customer", (source) => {
