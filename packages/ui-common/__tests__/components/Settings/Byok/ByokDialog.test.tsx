@@ -215,16 +215,20 @@ describe("ByokDialog", () => {
             expect(within(getRouterRow()).getByRole("button", {name: "Save"})).toBeDisabled()
         })
 
-        it("saves neither the router key nor its URL when the key fails its test", async () => {
+        it("shows the error and saves nothing when the router rejects the key", async () => {
+            // The router answers the key test with a 401
             global.fetch = mockFetch({error: {message: "Invalid API key"}}, false, 401)
             render(<ByokDialog id="test-byok-dialog" />)
 
             await saveRouter(ROUTER_KEY, ROUTER_ENDPOINT)
 
+            await screen.findByText("Invalid API key")
             const {settings} = useSettingsStore.getState()
-            expect(getApiKey(settings.apiKeys, "LLM Router")).toBeFalsy()
+            expect(getApiKey(settings.apiKeys, "LLM Router")).toBeUndefined()
             expect(settings.apiEndpoints["LLM Router"]).toBeUndefined()
-            expect(screen.getByRole("textbox", {name: "LLM Router base URL"})).toHaveValue(ROUTER_ENDPOINT)
+            // The URL stays in the field so the user can fix the key and try again
+            const urlInput = within(getRouterRow()).getByRole("textbox", {name: "LLM Router base URL"})
+            expect(urlInput).toHaveValue(ROUTER_ENDPOINT)
         })
 
         it.each([
