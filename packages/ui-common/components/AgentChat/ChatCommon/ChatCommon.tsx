@@ -52,15 +52,6 @@ import {
 } from "react"
 import {v4 as uuid} from "uuid"
 
-import {ChatHistory, toTurns} from "./ChatHistory"
-import {MAX_TURNS, SLY_DATA_LOGIN_KEY} from "./Const"
-import {ControlButtons} from "./ControlButtons"
-import {Conversation} from "./Conversation"
-import {ConversationTurn, MessageRole} from "./ConversationTurn"
-import {SampleQueries} from "./SampleQueries"
-import {SendButton} from "./SendButton"
-import {SlyDataDialog} from "./SlyDataDialog"
-import {Thinking} from "./Thinking"
 import {sendChatQuery} from "../../../controller/agent/Agent"
 import {sendLlmRequest, StreamingUnit} from "../../../controller/llm/LlmChat"
 import {ChatMessage, ChatMessageType} from "../../../generated/neuro-san/NeuroSanClient"
@@ -88,6 +79,15 @@ import {CombinedAgentType, givesFinalAnswer, isLegacyAgentType} from "../Common/
 import {chatMessageFromChunk, checkError} from "../Common/Utils"
 import {MicrophoneButton} from "../VoiceChat/MicrophoneButton"
 import {cleanupAndStopSpeechRecognition, setupSpeechRecognition, SpeechRecognitionState} from "../VoiceChat/VoiceChat"
+import {ChatHistory, toTurns} from "./ChatHistory"
+import {MAX_TURNS, SLY_DATA_LOGIN_KEY} from "./Const"
+import {ControlButtons} from "./ControlButtons"
+import {Conversation} from "./Conversation"
+import {ConversationTurn, MessageRole} from "./ConversationTurn"
+import {SampleQueries} from "./SampleQueries"
+import {SendButton} from "./SendButton"
+import {SlyDataDialog} from "./SlyDataDialog"
+import {Thinking} from "./Thinking"
 
 //#region Types and Interfaces
 export interface ChatCommonProps {

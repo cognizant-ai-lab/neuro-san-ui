@@ -21,15 +21,15 @@ import dagre from "@dagrejs/dagre"
 import {Edge, MarkerType, Rect, Node as RFNode, XYPosition} from "@xyflow/react"
 import cloneDeep from "lodash-es/cloneDeep.js"
 
-import {AgentConversation} from "../AgentConversations"
-import {AgentNodeProps, FRONTMAN_SIZE_MULTIPLIER, NODE_HEIGHT, NODE_WIDTH} from "./AgentNode"
 import {AgentIconSuggestions} from "../../../controller/Types/AgentIconSuggestions"
 import {ConnectivityInfo} from "../../../generated/neuro-san/NeuroSanClient"
 import {cleanUpAgentName} from "../../../utils/AgentName"
 import {KNOWN_MESSAGE_TYPES_FOR_PLASMA} from "../../AgentChat/Common/Utils"
+import {AgentConversation} from "../AgentConversations"
 import {BASE_RADIUS, DEFAULT_FRONTMAN_X_POS, DEFAULT_FRONTMAN_Y_POS, LEVEL_SPACING} from "../const"
-import {getFrontman, getParentAgents, getParents} from "./GraphStructure"
 import {isEditableAgent} from "../TemporaryNetworks"
+import {AgentNodeProps, FRONTMAN_SIZE_MULTIPLIER, NODE_HEIGHT, NODE_WIDTH} from "./AgentNode"
+import {getFrontman, getParentAgents, getParents} from "./GraphStructure"
 
 const FRONTMAN_OFFSET_X = (NODE_WIDTH * (FRONTMAN_SIZE_MULTIPLIER - 1)) / 2
 const FRONTMAN_OFFSET_Y = (NODE_HEIGHT * (FRONTMAN_SIZE_MULTIPLIER - 1)) / 2

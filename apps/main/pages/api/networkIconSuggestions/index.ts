@@ -4,10 +4,10 @@
 
 import {NextApiRequest, NextApiResponse} from "next"
 
-import {SUGGEST_NETWORK_ICONS_PROMPT} from "./prompts"
 import {NetworkIconSuggestions} from "../../../../../packages/ui-common/controller/Types/NetworkIconSuggestions"
 import {handleLLMRequest} from "../Common/LlmHandler"
 import {ErrorResponse} from "../Common/Types"
+import {SUGGEST_NETWORK_ICONS_PROMPT} from "./prompts"
 
 const handler = async (req: NextApiRequest, res: NextApiResponse<NetworkIconSuggestions | ErrorResponse>) => {
     return handleLLMRequest<NetworkIconSuggestions | ErrorResponse>(req, res, {

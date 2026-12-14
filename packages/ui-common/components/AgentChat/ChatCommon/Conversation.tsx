@@ -2,9 +2,6 @@ import Box from "@mui/material/Box"
 import {keyframes, styled, SxProps, Theme, useTheme} from "@mui/material/styles"
 import {CSSProperties, FC, ReactNode, useMemo} from "react"
 
-import {ConversationTurn, MessageRole} from "./ConversationTurn"
-import {FormattedMarkdown} from "./FormattedMarkdown"
-import {HLJS_THEMES} from "./SyntaxHighlighterThemes"
 import {
     getSheen,
     gradientBorder,
@@ -15,6 +12,9 @@ import {
     sheenGradient,
 } from "../../../Theme/sheen"
 import {MUIAlert} from "../../Common/MUIAlert"
+import {ConversationTurn, MessageRole} from "./ConversationTurn"
+import {FormattedMarkdown} from "./FormattedMarkdown"
+import {HLJS_THEMES} from "./SyntaxHighlighterThemes"
 
 interface ConversationProps {
     readonly id: string

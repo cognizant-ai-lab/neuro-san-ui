@@ -20,9 +20,9 @@ import ToggleButton from "@mui/material/ToggleButton"
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup"
 import {FC} from "react"
 
-import {ToolbarDivider} from "./ToolbarDivider"
 import {GraphColoringOption} from "../../../state/Settings"
 import {getSheen} from "../../../Theme/sheen"
+import {ToolbarDivider} from "./ToolbarDivider"
 
 export interface LegendProps {
     /** How many agents are in the network. There is nothing to color, so no legend, when there are none. */

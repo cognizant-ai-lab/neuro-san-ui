@@ -307,6 +307,8 @@ export const AgentNode: FC<NodeProps<RFNode<AgentNodeProps>>> = (props: NodeProp
                     paddingBottom: 0.45,
                     paddingTop: 0.45,
                     textAlign: "center",
+                    // -webkit-line-clamp needs -webkit-box-orient, which csstype marks deprecated
+                    // eslint-disable-next-line @typescript-eslint/no-deprecated
                     WebkitBoxOrient: "vertical",
                     WebkitLineClamp: 4,
                     width,

@@ -18,12 +18,12 @@ import Box from "@mui/material/Box"
 import Typography from "@mui/material/Typography"
 import {FC} from "react"
 
+import {LLMProvider} from "../../../state/Settings"
+import {MUIDialog} from "../../Common/MUIDialog"
 import {ByokInputs} from "./ByokInputs"
 import {ByokStorageTooltip} from "./ByokStorageTooltip"
 import {ByokUnsavedChangesModal} from "./ByokUnsavedChangesModal"
 import {useByokKeyManager} from "./useByokKeyManager"
-import {LLMProvider} from "../../../state/Settings"
-import {MUIDialog} from "../../Common/MUIDialog"
 
 export interface ByokDialogProps {
     /** Base ID for DOM and test references. */

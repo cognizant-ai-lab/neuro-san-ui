@@ -38,7 +38,6 @@ import Typography from "@mui/material/Typography"
 import {motion, useReducedMotion} from "motion/react"
 import {JSX as ReactJSX, MouseEvent as ReactMouseEvent, useState} from "react"
 
-import {ConfirmationModal} from "./ConfirmationModal"
 import {DEFAULT_USER_IMAGE, getContactUsConfirmationText, NEURO_SAN_UI_VERSION} from "../../const"
 import {useSettingsStore} from "../../state/Settings"
 import {
@@ -57,6 +56,7 @@ import {openCommandPalette, useModifierKeyLabel} from "../CommandPalette/Command
 import {getCognizantLogoImage} from "../Logo/Common"
 import {CustomerLogo} from "../Logo/CustomerLogo"
 import {SettingsDialog} from "../Settings/SettingsDialog"
+import {ConfirmationModal} from "./ConfirmationModal"
 
 // Declare the Props Interface
 export interface NavbarProps {

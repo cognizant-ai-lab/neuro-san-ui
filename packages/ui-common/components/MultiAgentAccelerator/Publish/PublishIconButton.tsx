@@ -21,6 +21,7 @@ import IconButton from "@mui/material/IconButton"
 import Tooltip from "@mui/material/Tooltip"
 import {FC, useState} from "react"
 
+import {PublishStatus, usePublishStore} from "../../../state/Publish"
 import {
     getPublishedDeployment,
     openInNewTab,
@@ -31,7 +32,6 @@ import {
 } from "./Publish"
 import {PublishConfirmation} from "./PublishConfirmation"
 import {usePublishTarget} from "./usePublishTarget"
-import {PublishStatus, usePublishStore} from "../../../state/Publish"
 
 interface PublishIconButtonProps {
     /** The network's name as people read it, for the confirmation */

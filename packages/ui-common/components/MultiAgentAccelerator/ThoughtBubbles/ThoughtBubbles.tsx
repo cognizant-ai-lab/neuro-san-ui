@@ -17,11 +17,11 @@ limitations under the License.
 import {styled, useTheme} from "@mui/material/styles"
 import {FC} from "react"
 
-import {ThoughtBubble} from "./ThoughtBubble"
-import {useThoughtBubbles} from "./useThoughtBubbles"
 import {ConnectivityInfo} from "../../../generated/neuro-san/NeuroSanClient"
 import {useSettingsStore} from "../../../state/Settings"
 import {AgentConversation} from "../AgentConversations"
+import {ThoughtBubble} from "./ThoughtBubble"
+import {useThoughtBubbles} from "./useThoughtBubbles"
 
 //#region: Types
 

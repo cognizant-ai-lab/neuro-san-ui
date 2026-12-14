@@ -30,34 +30,6 @@ import {FC, JSX as ReactJSX, useCallback, useEffect, useLayoutEffect, useMemo, u
 import {useJoyride} from "react-joyride"
 import {Group, Panel, PanelSize, usePanelRef} from "react-resizable-panels"
 
-import {AgentConversation, extractConversations} from "./AgentConversations"
-import {getUpdatedAgentCounts} from "./AgentCounts"
-import {AgentFlow, CanvasSafeArea} from "./AgentFlow/AgentFlow"
-import {extractAgentNetworkDesignerProgress} from "./AgentNetworkDesigner"
-import {
-    AGENT_NETWORK_DEFINITION_KEY,
-    AGENT_NETWORK_DESIGNER_ID,
-    AGENT_NETWORK_HOCON,
-    AGENT_NETWORK_NAME_KEY,
-    AgentNetworkDefinitionEntry,
-    EXPIRED_NETWORKS_CHECK_INTERVAL_MS,
-    GRACE_PERIOD_MS,
-    NEURO_SAN_CALLOUT_DELAY_MS,
-    SHOW_TOUR_DELAY_MS,
-    TRIGGER_APP_TOUR_EVENT_NAME,
-} from "./const"
-import {NeuroSanStudioCallout} from "./NeuroSanStudioCallout"
-import {PanelSeparator, SEPARATOR_HIT_WIDTH} from "./PanelSeparator"
-import {BYOK} from "./Schema/SlyData"
-import {Sidebar} from "./Sidebar/Sidebar"
-import {
-    extractTemporaryNetworksFromMessage,
-    isTemporaryNetwork,
-    notifySaveError,
-    streamNetworkDesignerUpsert,
-} from "./TemporaryNetworks"
-import {MAIN_TOUR_STEPS} from "./Tour/MainTourSteps"
-import {FloatingPanel} from "./Workspace/FloatingPanel"
 import {getAgentFunction, getAgentNetworks, getConnectivity} from "../../controller/agent/Agent"
 import {getAgentIconSuggestions, getNetworkIconSuggestions} from "../../controller/agent/IconSuggestions"
 import {AgentIconSuggestions} from "../../controller/Types/AgentIconSuggestions"
@@ -91,6 +63,34 @@ import {ConfirmationModal, StyledButton} from "../Common/ConfirmationModal"
 import {MUIAlert} from "../Common/MUIAlert"
 import {MUIDialog} from "../Common/MUIDialog"
 import {closeNotification, NotificationType, sendNotification} from "../Common/notification"
+import {AgentConversation, extractConversations} from "./AgentConversations"
+import {getUpdatedAgentCounts} from "./AgentCounts"
+import {AgentFlow, CanvasSafeArea} from "./AgentFlow/AgentFlow"
+import {extractAgentNetworkDesignerProgress} from "./AgentNetworkDesigner"
+import {
+    AGENT_NETWORK_DEFINITION_KEY,
+    AGENT_NETWORK_DESIGNER_ID,
+    AGENT_NETWORK_HOCON,
+    AGENT_NETWORK_NAME_KEY,
+    AgentNetworkDefinitionEntry,
+    EXPIRED_NETWORKS_CHECK_INTERVAL_MS,
+    GRACE_PERIOD_MS,
+    NEURO_SAN_CALLOUT_DELAY_MS,
+    SHOW_TOUR_DELAY_MS,
+    TRIGGER_APP_TOUR_EVENT_NAME,
+} from "./const"
+import {NeuroSanStudioCallout} from "./NeuroSanStudioCallout"
+import {PanelSeparator, SEPARATOR_HIT_WIDTH} from "./PanelSeparator"
+import {BYOK} from "./Schema/SlyData"
+import {Sidebar} from "./Sidebar/Sidebar"
+import {
+    extractTemporaryNetworksFromMessage,
+    isTemporaryNetwork,
+    notifySaveError,
+    streamNetworkDesignerUpsert,
+} from "./TemporaryNetworks"
+import {MAIN_TOUR_STEPS} from "./Tour/MainTourSteps"
+import {FloatingPanel} from "./Workspace/FloatingPanel"
 
 export interface MultiAgentAcceleratorProps {
     readonly username: string
