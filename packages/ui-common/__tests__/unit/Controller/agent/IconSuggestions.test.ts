@@ -20,7 +20,6 @@ import {
     saveOpenAiApiKey,
 } from "../../../../../../__tests__/common/NeuroSanBrowserSessionMock"
 import {withStrictMocks} from "../../../../../../__tests__/common/strictMocks"
-import {mockFetch} from "../../../../../../__tests__/common/TestUtils"
 import {getAgentIconSuggestions, getNetworkIconSuggestions} from "../../../../controller/agent/IconSuggestions"
 import AGENT_ICON_SUGGESTER_NETWORK from "../../../../controller/agent/networks/agent_icon_suggester.json"
 import NETWORK_ICON_SUGGESTER_NETWORK from "../../../../controller/agent/networks/network_icon_suggester.json"
@@ -56,7 +55,7 @@ const LOCAL_SUGGESTION_CASES = [
     },
 ]
 
-describe("Controller/Agent/getNetworkIconSuggestions", () => {
+describe("Controller/Agent/IconSuggestions", () => {
     withStrictMocks()
 
     beforeEach(() => {
@@ -68,107 +67,31 @@ describe("Controller/Agent/getNetworkIconSuggestions", () => {
         useSettingsStore.getState().resetSettings()
     })
 
-    it("should retrieve network icon suggestions from the server and cache them", async () => {
-        const mockSuggestions = {test_agent: "home", other_agent: "settings"}
-        global.fetch = mockFetch(mockSuggestions)
+    it.each(LOCAL_SUGGESTION_CASES)(
+        "suggests no $kind icons when the user has no OpenAI key and none are cached",
+        async ({getIconSuggestions}) => {
+            await expect(getIconSuggestions()).resolves.toEqual({})
 
-        const agentInfo: AgentInfo[] = [
-            {
-                agent_name: "test_agent",
-            },
-            {
-                agent_name: "other_agent",
-            },
-        ]
-        const result = await getNetworkIconSuggestions(agentInfo)
-
-        expect(result).toEqual(mockSuggestions)
-        expect(global.fetch).toHaveBeenCalledExactlyOnceWith(
-            "/api/networkIconSuggestions",
-            expect.objectContaining({
-                method: "POST",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({networks: agentInfo}),
-            })
-        )
-
-        vi.mocked(global.fetch).mockClear()
-
-        // Second time should be cached
-        const cachedResult = await getNetworkIconSuggestions(agentInfo)
-        expect(cachedResult).toEqual(mockSuggestions)
-        expect(global.fetch).toHaveBeenCalledTimes(0) // No additional fetch calls
-    })
-
-    it("should retrieve agent icon suggestions from the server and cache them", async () => {
-        const mockSuggestions = {test_agent: "home", other_agent: "settings"}
-        global.fetch = mockFetch(mockSuggestions)
-
-        const connectivityInfo: ConnectivityResponse = {
-            connectivity_info: [
-                {
-                    origin: "test_agent",
-                },
-                {
-                    origin: "other_agent",
-                },
-            ],
-            metadata: {foo: "bar"},
+            expect(createNeuroSanBrowserSession).not.toHaveBeenCalled()
         }
-        const result = await getAgentIconSuggestions(connectivityInfo)
+    )
 
-        expect(result).toEqual(mockSuggestions)
-        expect(global.fetch).toHaveBeenCalledExactlyOnceWith(
-            "/api/agentIconSuggestions",
-            expect.objectContaining({
-                method: "POST",
-                body: JSON.stringify({
-                    connectivity_info: connectivityInfo.connectivity_info,
-                    metadata: connectivityInfo.metadata,
-                }),
-            })
-        )
+    it.each(LOCAL_SUGGESTION_CASES)(
+        "suggests the cached $kind icons when the user has no OpenAI key",
+        async ({kind, getIconSuggestions}) => {
+            const cached = {test_agent: "Home"}
+            useIconSuggestionsStore.setState({[`${kind}IconSuggestions`]: cached})
 
-        vi.mocked(global.fetch).mockClear()
+            await expect(getIconSuggestions()).resolves.toEqual(cached)
 
-        // Second time should be cached
-        const cachedResult = await getAgentIconSuggestions(connectivityInfo)
-        expect(cachedResult).toEqual(mockSuggestions)
-        expect(global.fetch).toHaveBeenCalledTimes(0) // No additional fetch calls
-    })
-
-    it("Should throw on errors from fetch", async () => {
-        // Simulate failed fetch
-        const error = "Expected error"
-        global.fetch = mockFetch({error}, false)
-        await expect(
-            getAgentIconSuggestions({
-                connectivity_info: [{origin: "test_agent"}],
-            })
-        ).rejects.toThrow(error)
-
-        // Now with a bad response from the service with an "error" block
-        const badRequestText = "Bad Request"
-        global.fetch = vi.fn(() =>
-            Promise.resolve({
-                ok: false,
-                statusText: badRequestText,
-                json: () => Promise.resolve({}),
-            } as unknown as Response)
-        )
-
-        await expect(
-            getAgentIconSuggestions({
-                connectivity_info: [{origin: "test_agent"}],
-            })
-        ).rejects.toThrow(badRequestText)
-    })
+            expect(createNeuroSanBrowserSession).not.toHaveBeenCalled()
+        }
+    )
 
     it.each(LOCAL_SUGGESTION_CASES)(
         "suggests $kind icons in the browser when the user has an OpenAI key",
         async ({getIconSuggestions, network, networkName, input}) => {
             const suggestions = {test_agent: "Home", other_agent: "Settings"}
-            global.fetch = vi.fn()
             // A chunk without a response, such as a progress message, must not replace the answer
             const streamingChat = mockNeuroSanBrowserSession([{response: {text: JSON.stringify(suggestions)}}, {}])
             saveOpenAiApiKey()
@@ -182,7 +105,6 @@ describe("Controller/Agent/getNetworkIconSuggestions", () => {
             expect(streamingChat).toHaveBeenCalledExactlyOnceWith(
                 expect.objectContaining({user_message: expect.objectContaining({text: JSON.stringify(input)})})
             )
-            expect(global.fetch).not.toHaveBeenCalled()
 
             // Second time should be cached
             await expect(getIconSuggestions()).resolves.toEqual(suggestions)

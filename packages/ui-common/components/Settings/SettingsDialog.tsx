@@ -258,7 +258,8 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({id, isOpen, logoService
     }
 
     /**
-     * Handle applying branding based on customer input. Calls backend to get colors then updates settings store.
+     * Handle applying branding based on customer input. Gets colors from the branding suggester agent network, then
+     * updates settings store.
      */
     const handleBrandingApply = async () => {
         setIsBrandingApplying(true)
