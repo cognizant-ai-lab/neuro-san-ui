@@ -123,17 +123,9 @@ export const LLM_PROVIDER_API_KEY_FIELD = {
     "LLM Router": "openai_api_key",
 } as const satisfies Record<LLMProvider, string>
 
-// Which LLM providers need a base URL, and the sly_data field it's sent in. Only the LLM Router has one right now.
-export const LLM_PROVIDER_ENDPOINT_FIELD = {
+// The sly_data field each LLM provider's base URL is sent in. Only the LLM Router has one right now.
+export const LLM_PROVIDER_ENDPOINT_FIELD: Partial<Record<LLMProvider, string>> = {
     "LLM Router": "openai_api_base",
-} as const satisfies Partial<Record<LLMProvider, string>>
-
-/**
- * Returns the sly_data field a provider's endpoint URL is sent in, or `undefined` if the provider has no endpoint URL.
- */
-export const getEndpointField = (provider: LLMProvider): string | undefined => {
-    const endpointFields: Partial<Record<LLMProvider, string>> = LLM_PROVIDER_ENDPOINT_FIELD
-    return endpointFields[provider]
 }
 
 /**

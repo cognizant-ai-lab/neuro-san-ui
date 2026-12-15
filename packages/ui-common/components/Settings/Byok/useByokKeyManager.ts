@@ -57,7 +57,7 @@ export type PersistKey = (
     allowUnverified?: boolean
 ) => Promise<boolean>
 
-const hasEndpoint = (vendor: LLMProvider): boolean => Object.hasOwn(LLM_PROVIDER_ENDPOINT_FIELD, vendor)
+const hasEndpoint = (vendor: LLMProvider): boolean => LLM_PROVIDER_ENDPOINT_FIELD[vendor] !== undefined
 
 /**
  * Returns the other provider whose key is sent in the same `llm_config` field as `vendor`'s key and that `hasKey` says
