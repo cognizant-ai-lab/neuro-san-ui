@@ -32,8 +32,13 @@ type DeepPartial<T> = {
     [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P]
 }
 
-// "LLM Router" is an LLM router that uses the OpenAI API format, such as LiteLLM or OpenRouter
-export const LLM_PROVIDERS = ["OpenAI", "Anthropic", "Google", "LLM Router"] as const
+export const LLM_PROVIDERS = [
+    "OpenAI",
+    "Anthropic",
+    "Google",
+    // An LLM router that uses the OpenAI API format, such as LiteLLM or OpenRouter
+    "LLM Router",
+] as const
 
 export type LLMProvider = (typeof LLM_PROVIDERS)[number]
 
@@ -249,11 +254,6 @@ export const getApiKey = (apiKeys: ApiKeys, provider: LLMProvider) => {
 
     return isApiKeyValid(entry) ? entry.value : undefined
 }
-
-/**
- * Returns the saved endpoint URL for a provider, or "" if none is saved.
- */
-export const getEndpoint = (apiEndpoints: ApiEndpoints, provider: LLMProvider): string => apiEndpoints[provider] ?? ""
 
 /**
  * The hook that lets apps use the store

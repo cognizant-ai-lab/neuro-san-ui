@@ -72,6 +72,7 @@ import {
     ByokKeyField,
     LLM_PROVIDER_API_KEY_FIELD,
     LLM_PROVIDER_ENDPOINT_FIELD,
+    LLMProvider,
     useSettingsStore,
 } from "../../../state/Settings"
 import {TemporaryNetwork, useTempNetworksStore} from "../../../state/TemporaryNetworks"
@@ -1718,9 +1719,17 @@ describe("MultiAgentAccelerator", () => {
             )
         })
 
-        it.each([
+        interface LlmConfigCase {
+            readonly case: string
+            /** Fields the network's sly_data schema takes in llm_config. */
+            readonly schemaFields: readonly string[]
+            readonly savedProvider: LLMProvider
+            readonly expectedLlmConfig: Record<string, string>
+        }
+
+        it.each<LlmConfigCase>([
             {
-                case: "an LLM router is saved and the network accepts a URL",
+                case: "a router key is saved and the network takes a base URL",
                 schemaFields: [LLM_PROVIDER_API_KEY_FIELD.OpenAI, LLM_PROVIDER_ENDPOINT_FIELD["LLM Router"]],
                 savedProvider: "LLM Router",
                 expectedLlmConfig: {
@@ -1729,7 +1738,7 @@ describe("MultiAgentAccelerator", () => {
                 },
             },
             {
-                case: "an LLM router is saved but the network doesn't accept a URL",
+                case: "a router key is saved but the network doesn't take a base URL",
                 schemaFields: [LLM_PROVIDER_API_KEY_FIELD.OpenAI],
                 savedProvider: "LLM Router",
                 expectedLlmConfig: {},
@@ -1740,42 +1749,39 @@ describe("MultiAgentAccelerator", () => {
                 savedProvider: "OpenAI",
                 expectedLlmConfig: {[LLM_PROVIDER_API_KEY_FIELD.OpenAI]: "saved-key"},
             },
-        ] as const)(
-            "should send the right llm_config when $case",
-            async ({expectedLlmConfig, savedProvider, schemaFields}) => {
-                vi.mocked(getAgentFunction).mockResolvedValue({
-                    function: {
-                        sly_data_schema: {
-                            type: "object",
-                            properties: {
-                                llm_config: {
-                                    type: "object",
-                                    properties: Object.fromEntries(schemaFields.map((key) => [key, {type: "string"}])),
-                                },
+        ])("should send the right llm_config when $case", async ({expectedLlmConfig, savedProvider, schemaFields}) => {
+            vi.mocked(getAgentFunction).mockResolvedValue({
+                function: {
+                    sly_data_schema: {
+                        type: "object",
+                        properties: {
+                            llm_config: {
+                                type: "object",
+                                properties: Object.fromEntries(schemaFields.map((key) => [key, {type: "string"}])),
                             },
-                            required: ["llm_config"],
                         },
+                        required: ["llm_config"],
                     },
-                } satisfies FunctionResponse)
-                useSettingsStore.getState().updateSettings({
-                    apiEndpoints: {"LLM Router": "https://router.example.com/v1"},
-                    apiKeys: {[savedProvider]: {expiresAt: Number.MAX_SAFE_INTEGER, value: "saved-key"}},
-                })
+                },
+            } satisfies FunctionResponse)
+            useSettingsStore.getState().updateSettings({
+                apiEndpoints: {"LLM Router": "https://router.example.com/v1"},
+                apiKeys: {[savedProvider]: {expiresAt: Number.MAX_SAFE_INTEGER, value: "saved-key"}},
+            })
 
-                renderMultiAgentAccelerator()
-                await act(async () => {
-                    setSelectedNetwork(`${TEST_AGENTS_FOLDER}/${TEST_AGENT_MATH_GUY}`)
-                })
+            renderMultiAgentAccelerator()
+            await act(async () => {
+                setSelectedNetwork(`${TEST_AGENTS_FOLDER}/${TEST_AGENT_MATH_GUY}`)
+            })
 
-                await waitFor(() => {
-                    expect(chatCommonMock).toHaveBeenLastCalledWith(
-                        expect.objectContaining<Partial<ChatCommonProps>>({
-                            extraSlyData: {llm_config: expectedLlmConfig},
-                        })
-                    )
-                })
-            }
-        )
+            await waitFor(() => {
+                expect(chatCommonMock).toHaveBeenLastCalledWith(
+                    expect.objectContaining<Partial<ChatCommonProps>>({
+                        extraSlyData: {llm_config: expectedLlmConfig},
+                    })
+                )
+            })
+        })
 
         it("passes extraSlyData through to AgentFlow when present", async () => {
             useTempNetworksStore.setState({tempNetworks: [tempNetworkWithDefinition]})

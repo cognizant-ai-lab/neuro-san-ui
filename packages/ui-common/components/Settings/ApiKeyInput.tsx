@@ -30,11 +30,6 @@ export interface KeyConflict {
     readonly vendor: LLMProvider
 }
 
-/**
- * Trims a URL and drops trailing slashes, so "{url}/models" is well formed.
- */
-const normalizeEndpoint = (url: string): string => url.trim().replace(/\/+$/u, "")
-
 // A row under the key line, in the key field's grid column so it starts where the field does
 const SubRow: FC<{children: ReactNode; textInset?: boolean}> = ({children, textInset}) => (
     <Box
@@ -59,6 +54,9 @@ interface ApiKeyInputProps {
     /** Help text shown under the endpoint URL. */
     readonly endpointHelperText?: string
     readonly forgetKey: () => void
+    /** Whether this vendor has an endpoint URL, like an LLM router. If so, the URL is shown, required, and saved with
+     * the key. */
+    readonly hasEndpoint: boolean
     readonly id: string
     readonly logo: ProviderLogo
     readonly onEndpointChange?: (vendor: LLMProvider, value: string) => void
@@ -67,7 +65,7 @@ interface ApiKeyInputProps {
     readonly onSaveUnverified?: (key: string, endpoint: string) => Promise<boolean>
     readonly onTest: (key: string, endpoint: string) => Promise<KeyValidationResult>
     readonly onValueChange?: (vendor: LLMProvider, value: string) => void
-    /** Saved endpoint URL. When defined, the endpoint URL is shown, required, and saved with the key. */
+    /** Saved endpoint URL, if any. */
     readonly persistedEndpoint?: string
     readonly persistedValue: string
     readonly placeholder: string
@@ -78,7 +76,7 @@ interface ApiKeyInputProps {
 
 /**
  * Component for inputting an API key for a given vendor, with the ability to test the key and forget the saved key.
- * For vendors with a `persistedEndpoint`, like an LLM router, it also takes the endpoint URL that the key is tested and
+ * For vendors with `hasEndpoint`, like an LLM router, it also takes the endpoint URL that the key is tested and
  * saved with.
  */
 export const ApiKeyInput: FC<ApiKeyInputProps> = ({
@@ -86,6 +84,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
     conflict,
     endpointHelperText,
     forgetKey,
+    hasEndpoint,
     id,
     logo,
     onEndpointChange,
@@ -159,11 +158,12 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
         }
     }
 
-    const isUnchanged = inputValue === persistedValue && endpointValue === (persistedEndpoint ?? "")
-    const hasEndpoint = persistedEndpoint !== undefined
+    const isModified = inputValue !== persistedValue || endpointValue !== (persistedEndpoint ?? "")
     // A key that can't be saved alongside another vendor's saved or typed key, shown once the user enters one
     const showConflict = conflict !== undefined && Boolean(inputValue) && inputValue !== persistedValue
-    const disableActions = !inputValue || isUnchanged || isValidating || showConflict || (hasEndpoint && !endpointValue)
+    // Test and Save need a changed key, and the endpoint URL too for vendors that have one
+    const enableActions =
+        Boolean(inputValue) && isModified && !isValidating && !showConflict && (!hasEndpoint || Boolean(endpointValue))
 
     // Sync with persisted value changes - if the persisted values change from outside
     useEffect(() => {
@@ -245,6 +245,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                 <TextField
                     aria-labelledby={`${id}-label`}
                     autoComplete="off"
+                    error={showConflict}
                     onChange={handleValueChange}
                     placeholder={placeholder}
                     size="small"
@@ -294,7 +295,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                     statusValue={keyValidated === null ? "unknown" : keyValidated ? "green" : "red"}
                 />
                 <Button
-                    disabled={disableActions}
+                    disabled={!enableActions}
                     loading={isValidating}
                     onClick={handleOnTest}
                     size="small"
@@ -314,7 +315,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                     }}
                     size="small"
                     variant="contained"
-                    disabled={disableActions}
+                    disabled={!enableActions}
                 >
                     Save
                 </Button>
@@ -333,46 +334,38 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                 </Box>
             </Box>
             {hasEndpoint ? (
-                <>
-                    <SubRow>
-                        <TextField
-                            autoComplete="off"
-                            onBlur={() => changeEndpoint(normalizeEndpoint(endpointValue))}
-                            onChange={(e) => changeEndpoint(e.target.value)}
-                            placeholder="Base URL"
-                            size="small"
-                            slotProps={{
-                                htmlInput: {"aria-label": `${vendor} base URL`},
-                                input: {
-                                    endAdornment: (
-                                        <InputAdornment position="end">
-                                            <IconButton
-                                                aria-label={`Clear ${vendor} base URL`}
-                                                edge="end"
-                                                onClick={() => changeEndpoint("")}
-                                                size="small"
-                                            >
-                                                <ClearIcon fontSize="small" />
-                                            </IconButton>
-                                        </InputAdornment>
-                                    ),
-                                },
-                            }}
-                            sx={{flex: 1}}
-                            type="url"
-                            value={endpointValue}
-                            variant="outlined"
-                        />
-                    </SubRow>
-                    <SubRow textInset>
-                        <Typography
-                            color="text.secondary"
-                            variant="body2"
-                        >
-                            {endpointHelperText}
-                        </Typography>
-                    </SubRow>
-                </>
+                <SubRow>
+                    <TextField
+                        autoComplete="off"
+                        helperText={endpointHelperText}
+                        // Drops spaces pasted around the URL. Trailing slashes stay, in case the router needs them.
+                        onBlur={() => changeEndpoint(endpointValue.trim())}
+                        onChange={(e) => changeEndpoint(e.target.value)}
+                        placeholder="Base URL"
+                        size="small"
+                        slotProps={{
+                            htmlInput: {"aria-label": `${vendor} base URL`},
+                            input: {
+                                endAdornment: (
+                                    <InputAdornment position="end">
+                                        <IconButton
+                                            aria-label={`Clear ${vendor} base URL`}
+                                            edge="end"
+                                            onClick={() => changeEndpoint("")}
+                                            size="small"
+                                        >
+                                            <ClearIcon fontSize="small" />
+                                        </IconButton>
+                                    </InputAdornment>
+                                ),
+                            },
+                        }}
+                        sx={{flex: 1}}
+                        type="url"
+                        value={endpointValue}
+                        variant="outlined"
+                    />
+                </SubRow>
             ) : null}
             {showConflict ? (
                 <SubRow textInset>
@@ -386,7 +379,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                     </Typography>
                 </SubRow>
             ) : null}
-            {onSaveUnverified && !disableActions ? (
+            {onSaveUnverified && enableActions ? (
                 <Box sx={{gridColumn: "1 / -1", display: "flex", gap: 1, justifyContent: "flex-end"}}>
                     <Button
                         onClick={() => onResultChange?.(vendor, null)}

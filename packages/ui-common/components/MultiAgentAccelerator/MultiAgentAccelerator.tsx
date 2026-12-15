@@ -67,7 +67,6 @@ import {useAgentChatHistoryStore} from "../../state/ChatHistory"
 import {usePublishStore} from "../../state/Publish"
 import {
     getApiKey,
-    getEndpoint,
     LLM_PROVIDER_API_KEY_FIELD,
     LLM_PROVIDER_ENDPOINT_FIELD,
     LLM_PROVIDERS,
@@ -472,7 +471,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
                         return []
                     }
                     const endpointField = LLM_PROVIDER_ENDPOINT_FIELD[provider]
-                    const endpoint = getEndpoint(apiEndpoints, provider)
+                    const endpoint = apiEndpoints[provider]
                     const entries: [string, string][] = [[LLM_PROVIDER_API_KEY_FIELD[provider], key]]
                     // Send the router's base URL with its key, so neuro-san sends the key to the router, not OpenAI
                     if (endpointField && endpoint) {

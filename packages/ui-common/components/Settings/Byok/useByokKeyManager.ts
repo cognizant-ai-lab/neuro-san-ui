@@ -29,7 +29,6 @@ import {
 import {
     API_KEYS_TTL_MS,
     getApiKey,
-    getEndpoint,
     LLM_PROVIDER_API_KEY_FIELD,
     LLM_PROVIDER_ENDPOINT_FIELD,
     LLM_PROVIDERS,
@@ -388,7 +387,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
                     hasEndpoint(vendor) &&
                     Boolean(key) &&
                     endpoint !== undefined &&
-                    endpoint !== getEndpoint(apiEndpoints, vendor)
+                    endpoint !== (apiEndpoints[vendor] ?? "")
                 return keyChanged || endpointChanged
             }),
         [activeConfigs, apiEndpoints, apiKeys, draftEndpoints, draftKeys]
@@ -438,7 +437,8 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
             drafts.map(({checkmark, endpoint, key, vendor}) => persistKey(vendor, key, endpoint, checkmark, now))
         )
         const {settings} = useSettingsStore.getState()
-        const isSaved = (draft: string | undefined, savedValue: string) => draft === undefined || draft === savedValue
+        const isSaved = (draft: string | undefined, savedValue: string | undefined) =>
+            draft === undefined || draft === savedValue
         if (
             saved.every(Boolean) &&
             activeConfigs.every(
@@ -446,7 +446,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
                     isSaved(currentDrafts.current[vendor], getApiKey(settings.apiKeys, vendor) ?? "") &&
                     (!hasEndpoint(vendor) ||
                         !getApiKey(settings.apiKeys, vendor) ||
-                        isSaved(currentEndpointDrafts.current[vendor], getEndpoint(settings.apiEndpoints, vendor)))
+                        isSaved(currentEndpointDrafts.current[vendor], settings.apiEndpoints[vendor]))
             )
         ) {
             setDraftKeys({})

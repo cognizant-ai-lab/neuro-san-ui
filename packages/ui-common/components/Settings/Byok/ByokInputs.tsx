@@ -19,7 +19,7 @@ import {FC} from "react"
 
 import {ApiEndpointsMap, ApiKeysMap, ByokProviderItem, PersistKey, UseByokKeyManagerReturn} from "./useByokKeyManager"
 import {KeyValidationFailure} from "../../../controller/llm/Providers"
-import {getApiKey, getEndpoint, LLMProvider} from "../../../state/Settings"
+import {getApiKey, LLMProvider} from "../../../state/Settings"
 import {ApiKeyErrorBanner, ApiKeyFailure} from "../ApiKeyErrorBanner"
 import {ApiKeyInput} from "../ApiKeyInput"
 
@@ -97,6 +97,7 @@ export const ByokInputs: FC<ByokInputsProps> = ({
                         conflict={getKeyConflict(vendor)}
                         endpointHelperText={endpointHelperText}
                         forgetKey={() => onPersistKey(vendor, "", "", checkmark, 0)}
+                        hasEndpoint={hasEndpoint}
                         id={`${id}-${idSuffix}`}
                         key={`${id}-${idSuffix}`}
                         logo={logo}
@@ -110,7 +111,7 @@ export const ByokInputs: FC<ByokInputsProps> = ({
                         onSave={(key, endpoint) => onPersistKey(vendor, key, endpoint, checkmark, Date.now())}
                         onTest={onTest}
                         onValueChange={onValueChange}
-                        persistedEndpoint={hasEndpoint ? getEndpoint(apiEndpoints, vendor) : undefined}
+                        persistedEndpoint={apiEndpoints[vendor]}
                         persistedValue={getApiKey(apiKeys, vendor)}
                         placeholder={placeholder}
                         tooltip={tooltip}

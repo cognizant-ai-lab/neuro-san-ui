@@ -159,14 +159,14 @@ describe("ByokDialog", () => {
             expect(settings.apiEndpoints["LLM Router"]).toBe(ROUTER_ENDPOINT)
         })
 
-        it("trims spaces and trailing slashes from the router URL when leaving the field", async () => {
+        it("trims spaces but keeps a trailing slash on the router URL when leaving the field", async () => {
             global.fetch = mockFetch({}, true)
             render(<ByokDialog id="test-byok-dialog" />)
 
-            await saveRouter(ROUTER_KEY, `  ${ROUTER_ENDPOINT}//`)
+            await saveRouter(ROUTER_KEY, `  ${ROUTER_ENDPOINT}/  `)
 
-            expect(getRouterUrlInput()).toHaveValue(ROUTER_ENDPOINT)
-            expect(useSettingsStore.getState().settings.apiEndpoints["LLM Router"]).toBe(ROUTER_ENDPOINT)
+            expect(getRouterUrlInput()).toHaveValue(`${ROUTER_ENDPOINT}/`)
+            expect(useSettingsStore.getState().settings.apiEndpoints["LLM Router"]).toBe(`${ROUTER_ENDPOINT}/`)
         })
 
         // A router key with no URL to save it with, set up in each of these ways
