@@ -17,7 +17,7 @@ limitations under the License.
 import Box from "@mui/material/Box"
 import {FC} from "react"
 
-import {ApiEndpointsMap, ApiKeysMap, ByokProviderItem, getConflictingProvider, PersistKey} from "./useByokKeyManager"
+import {ApiEndpointsMap, ApiKeysMap, ByokProviderItem, PersistKey, UseByokKeyManagerReturn} from "./useByokKeyManager"
 import {KeyValidationFailure} from "../../../controller/llm/Providers"
 import {getApiKey, getEndpoint, LLMProvider} from "../../../state/Settings"
 import {ApiKeyErrorBanner, ApiKeyFailure} from "../ApiKeyErrorBanner"
@@ -30,6 +30,8 @@ export interface ByokInputsProps {
     readonly apiKeys: ApiKeysMap | undefined
     /** Active provider input configurations. */
     readonly configs: readonly ByokProviderItem[]
+    /** Returns the other provider whose key can't be saved alongside a provider's key, if any. */
+    readonly getKeyConflict: UseByokKeyManagerReturn["getKeyConflict"]
     /** Base ID for DOM and testing references. */
     readonly id: string
     /** Current test failures to display in error banner. */
@@ -51,6 +53,7 @@ export interface ByokInputsProps {
  * @param props.apiEndpoints Persisted endpoint URLs
  * @param props.apiKeys Persisted API keys map
  * @param props.configs Provider configurations to render
+ * @param props.getKeyConflict Returns the provider whose key conflicts with a provider's key
  * @param props.id Base ID for DOM references
  * @param props.keyFailures Active key validation failures
  * @param props.onEndpointChange Handler when endpoint URL input text changes
@@ -63,6 +66,7 @@ export const ByokInputs: FC<ByokInputsProps> = ({
     apiEndpoints,
     apiKeys,
     configs,
+    getKeyConflict,
     id,
     keyFailures,
     onEndpointChange,
@@ -90,7 +94,7 @@ export const ByokInputs: FC<ByokInputsProps> = ({
                 }) => (
                     <ApiKeyInput
                         checkmark={checkmark}
-                        conflictingVendor={getConflictingProvider(vendor, apiKeys)}
+                        conflict={getKeyConflict(vendor)}
                         endpointHelperText={endpointHelperText}
                         forgetKey={() => onPersistKey(vendor, "", "", checkmark, 0)}
                         id={`${id}-${idSuffix}`}

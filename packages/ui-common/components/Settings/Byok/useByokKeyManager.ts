@@ -38,7 +38,7 @@ import {
 } from "../../../state/Settings"
 import {isDarkMode} from "../../../Theme/Theme"
 import {ApiKeyFailure} from "../ApiKeyErrorBanner"
-import {ProviderLogo} from "../ApiKeyInput"
+import {KeyConflict, ProviderLogo} from "../ApiKeyInput"
 import {useCheckmarkFade} from "../FadingCheckmark"
 
 type CheckmarkFade = ReturnType<typeof useCheckmarkFade>
@@ -73,13 +73,6 @@ const findSameFieldProvider = (
             LLM_PROVIDER_API_KEY_FIELD[other] === LLM_PROVIDER_API_KEY_FIELD[vendor] &&
             hasKey(other)
     )
-
-/**
- * Returns the other provider with a saved key that is sent in the same `llm_config` field as `vendor`'s key, if any.
- * Only one of them can be saved, since the network can only get one key in that field.
- */
-export const getConflictingProvider = (vendor: LLMProvider, apiKeys: ApiKeysMap): LLMProvider | undefined =>
-    findSameFieldProvider(vendor, (other) => Boolean(getApiKey(apiKeys, other)))
 
 interface LLMProviderDefinition {
     readonly endpointHelperText?: string
@@ -164,6 +157,8 @@ export interface UseByokKeyManagerReturn {
     readonly apiEndpoints: ApiEndpointsMap
     /** Persisted API keys from settings store. */
     readonly apiKeys: ApiKeysMap | undefined
+    /** Returns the other provider whose saved or typed key can't be saved alongside `vendor`'s key, if any. */
+    readonly getKeyConflict: (vendor: LLMProvider) => KeyConflict | undefined
     /** Handler for closing the dialog, prompting confirmation if unsaved edits exist. */
     readonly handleClose: () => void
     /** Handler for discarding unsaved changes and closing the dialog. */
@@ -285,7 +280,8 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
                     }
                 }
                 // Checked after the test, since another save may have finished while this key was being tested
-                if (key && getConflictingProvider(vendor, useSettingsStore.getState().settings.apiKeys)) {
+                const savedKeys = useSettingsStore.getState().settings.apiKeys
+                if (key && findSameFieldProvider(vendor, (other) => Boolean(getApiKey(savedKeys, other)))) {
                     return false
                 }
                 updateSettings({
@@ -366,6 +362,19 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
                 return failure ? [failure] : []
             }),
         [activeConfigs, keyTestResults]
+    )
+
+    const getKeyConflict = useCallback(
+        (vendor: LLMProvider): KeyConflict | undefined => {
+            // Only one key per llm_config field can be saved, since the network can only get one key in that field
+            const savedVendor = findSameFieldProvider(vendor, (other) => Boolean(getApiKey(apiKeys, other)))
+            if (savedVendor) {
+                return {isSaved: true, vendor: savedVendor}
+            }
+            const typedVendor = findSameFieldProvider(vendor, (other) => Boolean(draftKeys[other]))
+            return typedVendor ? {isSaved: false, vendor: typedVendor} : undefined
+        },
+        [apiKeys, draftKeys]
     )
 
     const getDirtyDrafts = useCallback(
@@ -450,6 +459,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
         activeConfigs,
         apiEndpoints,
         apiKeys,
+        getKeyConflict,
         handleClose,
         clearDrafts,
         handleDiscard,

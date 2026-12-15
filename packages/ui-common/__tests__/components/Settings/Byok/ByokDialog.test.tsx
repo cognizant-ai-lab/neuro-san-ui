@@ -349,24 +349,6 @@ describe("ByokDialog", () => {
             }
         )
 
-        it("closes without asking when a router URL is typed with no key", async () => {
-            const onCloseMock = vi.fn()
-            render(
-                <ByokDialog
-                    id="test-byok-dialog"
-                    onClose={onCloseMock}
-                />
-            )
-            const closeButton = screen.getByRole("button", {name: "close"})
-
-            const urlInput = await addRouterUrl()
-            await user.click(urlInput)
-            await user.paste(ROUTER_ENDPOINT)
-            await user.click(closeButton)
-
-            expect(onCloseMock).toHaveBeenCalledTimes(1)
-        })
-
         it("closes after saving another key from the prompt when no LLM router is saved", async () => {
             global.fetch = mockFetch({}, true)
             const onCloseMock = vi.fn()
@@ -399,39 +381,54 @@ describe("ByokDialog", () => {
             ).toBeVisible()
         })
 
-        it.each([
-            {saved: "OpenAI", entered: "LLM Router", rowTestId: "test-byok-dialog-llm-router-input"},
-            {saved: "LLM Router", entered: "OpenAI", rowTestId: "test-byok-dialog-openai-input"},
-        ] as const)("won't save an $entered key while an $saved key is saved", async ({saved, entered, rowTestId}) => {
-            storeKey(saved)
-            render(<ByokDialog id="test-byok-dialog" />)
-            const row = screen.getByTestId(rowTestId)
-            const keyInput = within(row).getByPlaceholderText("sk-...")
-            expect(within(row).queryByRole("alert")).not.toBeInTheDocument()
-
-            await user.click(keyInput)
-            await user.paste(ROUTER_KEY)
-            if (entered === "LLM Router") {
-                const urlInput = await addRouterUrl()
-                await user.click(urlInput)
-                await user.paste(ROUTER_ENDPOINT)
-            }
-
-            expect(within(row).getByRole("alert")).toHaveTextContent(
-                `You can't save both ${entered} and ${saved} keys. Forget the ${saved} key first.`
-            )
-            expect(within(row).getByRole("button", {name: "Save"})).toBeDisabled()
-        })
-
         const typeOpenAIKey = async () => {
             const openAIRow = screen.getByTestId("test-byok-dialog-openai-input")
             await user.click(within(openAIRow).getByPlaceholderText("sk-..."))
             await user.paste(TEST_API_KEY)
         }
 
+        const ROW_TEST_IDS = {
+            OpenAI: "test-byok-dialog-openai-input",
+            "LLM Router": "test-byok-dialog-llm-router-input",
+        } as const
+
+        const typeKey = (provider: keyof typeof ROW_TEST_IDS) =>
+            provider === "OpenAI" ? typeOpenAIKey() : enterRouter(ROUTER_KEY, ROUTER_ENDPOINT)
+
+        it.each([
+            {other: "OpenAI", entered: "LLM Router", otherSaved: true, action: "Forget"},
+            {other: "LLM Router", entered: "OpenAI", otherSaved: true, action: "Forget"},
+            {other: "OpenAI", entered: "LLM Router", otherSaved: false, action: "Clear"},
+            {other: "LLM Router", entered: "OpenAI", otherSaved: false, action: "Clear"},
+        ] as const)(
+            "won't save an $entered key while an $other key is there, and says to $action it",
+            async ({other, entered, otherSaved, action}) => {
+                if (otherSaved) {
+                    storeKey(other)
+                }
+                render(<ByokDialog id="test-byok-dialog" />)
+                const row = screen.getByTestId(ROW_TEST_IDS[entered])
+                if (!otherSaved) {
+                    await typeKey(other)
+                }
+                expect(within(row).queryByRole("alert")).not.toBeInTheDocument()
+
+                await typeKey(entered)
+
+                expect(within(row).getByRole("alert")).toHaveTextContent(
+                    `You can't save both ${entered} and ${other} keys. ${action} the ${other} key first.`
+                )
+                expect(within(row).getByRole("button", {name: "Save"})).toBeDisabled()
+
+                await user.clear(within(row).getByPlaceholderText("sk-..."))
+
+                expect(within(row).queryByRole("alert")).not.toBeInTheDocument()
+            }
+        )
+
         it.each([
             {
-                case: "both are typed",
+                case: "an OpenAI key and a router key are both typed",
                 setup: async () => {
                     await typeOpenAIKey()
                     await enterRouter(ROUTER_KEY, ROUTER_ENDPOINT)
@@ -443,57 +440,42 @@ describe("ByokDialog", () => {
                 setup: typeOpenAIKey,
                 savedRouterKey: TEST_API_KEY,
             },
-        ])(
-            "closes without asking and drops the keys when the only changes are an OpenAI key and a router key: $case",
-            async ({setup, savedRouterKey}) => {
-                global.fetch = mockFetch({}, true)
-                const onCloseMock = vi.fn()
-                if (savedRouterKey) {
-                    storeKey("LLM Router")
-                }
-                render(
-                    <ByokDialog
-                        id="test-byok-dialog"
-                        onClose={onCloseMock}
-                    />
-                )
-                const closeButton = screen.getByRole("button", {name: "close"})
-
-                await setup()
-                await user.click(closeButton)
-
-                expect(onCloseMock).toHaveBeenCalledTimes(1)
-                expect(screen.queryByText("Unsaved Changes")).not.toBeInTheDocument()
-                expect(global.fetch).not.toHaveBeenCalled()
-                const {apiKeys} = useSettingsStore.getState().settings
-                expect(getApiKey(apiKeys, "OpenAI")).toBeUndefined()
-                expect(getApiKey(apiKeys, "LLM Router")).toBe(savedRouterKey)
-            }
-        )
-
-        it("still asks about unsaved changes when another key is typed besides OpenAI and a router", async () => {
+            {
+                case: "a router URL is typed with no key",
+                setup: async () => {
+                    const urlInput = await addRouterUrl()
+                    await user.click(urlInput)
+                    await user.paste(ROUTER_ENDPOINT)
+                },
+                savedRouterKey: undefined,
+            },
+        ])("closes without asking and saves nothing when $case", async ({setup, savedRouterKey}) => {
+            global.fetch = mockFetch({}, true)
             const onCloseMock = vi.fn()
+            if (savedRouterKey) {
+                storeKey("LLM Router")
+            }
             render(
                 <ByokDialog
                     id="test-byok-dialog"
                     onClose={onCloseMock}
                 />
             )
-            const anthropicKeyInput = screen.getByPlaceholderText("sk-ant-...")
             const closeButton = screen.getByRole("button", {name: "close"})
 
-            await typeOpenAIKey()
-            await enterRouter(ROUTER_KEY, ROUTER_ENDPOINT)
-            await user.click(anthropicKeyInput)
-            await user.paste("anthropic-key")
+            await setup()
             await user.click(closeButton)
 
-            expect(onCloseMock).not.toHaveBeenCalled()
-            screen.getByText("Unsaved Changes")
+            expect(onCloseMock).toHaveBeenCalledTimes(1)
+            expect(screen.queryByText("Unsaved Changes")).not.toBeInTheDocument()
+            expect(global.fetch).not.toHaveBeenCalled()
+            const {apiKeys} = useSettingsStore.getState().settings
+            expect(getApiKey(apiKeys, "OpenAI")).toBeUndefined()
+            expect(getApiKey(apiKeys, "LLM Router")).toBe(savedRouterKey)
         })
 
-        it("saves only the first of an OpenAI key and a router key saved at the same time", async () => {
-            // Both key tests stay pending until the end, so the second Save starts before the first one finishes
+        it("asks before closing when another key is typed too, then saves only the OpenAI key of the two", async () => {
+            // The key tests stay pending until the end, so both saves are in flight at the same time
             const pendingTests: ((response: Response) => void)[] = []
             global.fetch = vi.fn(
                 () =>
@@ -501,14 +483,24 @@ describe("ByokDialog", () => {
                         pendingTests.push(resolve)
                     })
             )
-            render(<ByokDialog id="test-byok-dialog" />)
-            const openAIRow = screen.getByTestId("test-byok-dialog-openai-input")
+            const onCloseMock = vi.fn()
+            render(
+                <ByokDialog
+                    id="test-byok-dialog"
+                    onClose={onCloseMock}
+                />
+            )
 
-            await user.click(within(openAIRow).getByPlaceholderText("sk-..."))
-            await user.paste(TEST_API_KEY)
+            await typeOpenAIKey()
             await enterRouter(ROUTER_KEY, ROUTER_ENDPOINT)
-            await user.click(within(openAIRow).getByRole("button", {name: "Save"}))
-            await user.click(within(getRouterRow()).getByRole("button", {name: "Save"}))
+            await user.click(screen.getByPlaceholderText("sk-ant-..."))
+            await user.paste("anthropic-key")
+            await user.click(screen.getByRole("button", {name: "close"}))
+
+            expect(onCloseMock).not.toHaveBeenCalled()
+            screen.getByText("Unsaved Changes")
+
+            await user.click(screen.getByRole("button", {name: "Save changes"}))
             await act(async () => {
                 pendingTests.forEach((resolve) => resolve(Response.json({})))
             })
@@ -516,6 +508,7 @@ describe("ByokDialog", () => {
             const {apiKeys} = useSettingsStore.getState().settings
             expect(getApiKey(apiKeys, "OpenAI")).toBe(TEST_API_KEY)
             expect(getApiKey(apiKeys, "LLM Router")).toBeUndefined()
+            expect(getApiKey(apiKeys, "Anthropic")).toBe("anthropic-key")
         })
     })
 

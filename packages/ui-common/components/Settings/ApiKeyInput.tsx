@@ -24,6 +24,13 @@ import {StatusLight} from "../Common/StatusLight"
 /** A logo image URL, or an icon component. */
 export type ProviderLogo = string | ComponentType<SvgIconProps>
 
+/** Another vendor whose key is sent in the same field as this vendor's key, so only one of them can be saved. */
+export interface KeyConflict {
+    /** Whether the other vendor's key is saved, not only typed. */
+    readonly isSaved: boolean
+    readonly vendor: LLMProvider
+}
+
 /**
  * Trims a URL and drops trailing slashes, so "{url}/models" is well formed.
  */
@@ -48,8 +55,8 @@ const SubRow: FC<{children: ReactNode; textInset?: boolean}> = ({children, textI
 interface ApiKeyInputProps {
     /** Checkmark shown after the key is saved. */
     readonly checkmark: ReturnType<typeof useCheckmarkFade>
-    /** Another vendor with a saved key that this vendor's key can't be saved alongside. */
-    readonly conflictingVendor?: LLMProvider
+    /** Another vendor with a saved or typed key that this vendor's key can't be saved alongside. */
+    readonly conflict?: KeyConflict
     /** Help text shown under the endpoint URL while it's being edited. */
     readonly endpointHelperText?: string
     readonly forgetKey: () => void
@@ -77,7 +84,7 @@ interface ApiKeyInputProps {
  */
 export const ApiKeyInput: FC<ApiKeyInputProps> = ({
     checkmark,
-    conflictingVendor,
+    conflict,
     endpointHelperText,
     forgetKey,
     id,
@@ -157,8 +164,8 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
 
     const isUnchanged = inputValue === persistedValue && endpointValue === (persistedEndpoint ?? "")
     const hasEndpoint = persistedEndpoint !== undefined
-    // A key that can't be saved alongside another vendor's saved key, shown once the user enters one
-    const showConflict = conflictingVendor !== undefined && Boolean(inputValue) && inputValue !== persistedValue
+    // A key that can't be saved alongside another vendor's saved or typed key, shown once the user enters one
+    const showConflict = conflict !== undefined && Boolean(inputValue) && inputValue !== persistedValue
     const disableActions = !inputValue || isUnchanged || isValidating || showConflict || (hasEndpoint && !endpointValue)
 
     // Sync with persisted value changes - if the persisted values change from outside
@@ -424,8 +431,8 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                         role="alert"
                         variant="body2"
                     >
-                        {`You can't save both ${vendor} and ${conflictingVendor} keys. ` +
-                            `Forget the ${conflictingVendor} key first.`}
+                        {`You can't save both ${vendor} and ${conflict.vendor} keys. ` +
+                            `${conflict.isSaved ? "Forget" : "Clear"} the ${conflict.vendor} key first.`}
                     </Typography>
                 </SubRow>
             ) : null}

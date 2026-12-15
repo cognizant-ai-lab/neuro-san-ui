@@ -143,6 +143,7 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({id, isOpen, logoService
         activeConfigs: apiKeyConfigs,
         apiEndpoints,
         apiKeys,
+        getKeyConflict,
         handleClose: handleSettingsClose,
         clearDrafts: clearKeyDrafts,
         handleDiscard: handleDiscardUnsavedKeys,
@@ -486,6 +487,7 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({id, isOpen, logoService
                     apiEndpoints={apiEndpoints}
                     apiKeys={apiKeys}
                     configs={apiKeyConfigs}
+                    getKeyConflict={getKeyConflict}
                     id={id}
                     keyFailures={keyFailures}
                     onEndpointChange={handleEndpointChange}
