@@ -421,9 +421,9 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@cognizant-ai-lab/neuro-san@npm:0.0.5":
-  version: 0.0.5
-  resolution: "@cognizant-ai-lab/neuro-san@npm:0.0.5"
+"@cognizant-ai-lab/neuro-san@npm:0.0.9":
+  version: 0.0.9
+  resolution: "@cognizant-ai-lab/neuro-san@npm:0.0.9"
   dependencies:
     "@langchain/anthropic": "npm:1.6.0"
     "@langchain/core": "npm:1.3.5"
@@ -437,7 +437,7 @@ __metadata:
     openai: "npm:7.52.0"
     pythonlib: "npm:2.0.4"
     zod: "npm:4.6.7"
-  checksum: 10c0/b661042f09e079ec8abdcfb2f52299b354620fb2314549c7018dfb55b88003c8edd2426e0384fcac0957921ec0f4d78f59f5679de0147ed58ca63f23da392c44
+  checksum: 10c0/8131daf6e0a1211584c88006467643db9f91bfeb6312557163d95a8220de41a79244b7b9427c94ba6c67dcd11f7d735712994f4fc40b309751189ff9f0ee0698
   languageName: node
   linkType: hard
 
