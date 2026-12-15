@@ -77,6 +77,10 @@ yarn knip                                   # Unused files/exports/dependencies
 - Run `yarn check-format --write <path>` to fix Prettier issues. `yarn lint --fix` won't fix long lines.
 - Run `nvm use` first.
 - A new git worktree has no `packages/ui-common/generated/`. Run `yarn generate` before linting or type-checking.
+- To run against a local neuro-san-studio, start it with `AGENT_NETWORK_DESIGNER_USE_RESERVATIONS=true` and
+  `AGENT_ALLOW_CORS_HEADERS=true`. Studio defaults to file mode, which writes designer networks to
+  `registries/generated/` for nsflow. MAUI treats those as regular server networks, so they only show after a page
+  refresh and their agents can't be edited.
 
 ## Code Style & Conventions
 
