@@ -286,7 +286,7 @@ describe("ByokDialog", () => {
             expect(within(routerRow).getByRole("textbox", {name: "LLM Router base URL"})).toHaveValue(ROUTER_ENDPOINT)
         })
 
-        it("goes back to the summary line with the edited URL, not yet saved, when Done is clicked", async () => {
+        it("shows the edited URL but doesn't save it when Done is clicked", async () => {
             const NEW_ENDPOINT = "https://other-router.example.com/v1"
             storeKey("LLM Router")
             render(<ByokDialog id="test-byok-dialog" />)
