@@ -245,7 +245,7 @@ describe("ByokDialog", () => {
                 },
                 closes: true,
             },
-        ])("saves a new URL for a saved router key from $path", async ({save, closes}) => {
+        ])("saves an edited URL for a saved router key after Done, from $path", async ({save, closes}) => {
             const NEW_ENDPOINT = "https://other-router.example.com/v1"
             global.fetch = mockFetch({}, true)
             const onCloseMock = vi.fn()
@@ -264,6 +264,13 @@ describe("ByokDialog", () => {
             await user.click(clearButton)
             await user.click(urlInput)
             await user.paste(NEW_ENDPOINT)
+            await user.click(within(routerRow).getByRole("button", {name: "Done"}))
+
+            // Done only closes the URL field, so the new URL shows but isn't saved yet
+            within(routerRow).getByText(NEW_ENDPOINT)
+            expect(within(routerRow).queryByTitle("Saved")).not.toBeInTheDocument()
+            expect(useSettingsStore.getState().settings.apiEndpoints["LLM Router"]).toBe(ROUTER_ENDPOINT)
+
             await save()
 
             await waitFor(() =>
@@ -284,26 +291,6 @@ describe("ByokDialog", () => {
             await editRouterUrl()
 
             expect(within(routerRow).getByRole("textbox", {name: "LLM Router base URL"})).toHaveValue(ROUTER_ENDPOINT)
-        })
-
-        it("shows the edited URL but doesn't save it when Done is clicked", async () => {
-            const NEW_ENDPOINT = "https://other-router.example.com/v1"
-            storeKey("LLM Router")
-            render(<ByokDialog id="test-byok-dialog" />)
-            await editRouterUrl()
-            const routerRow = getRouterRow()
-            const clearButton = within(routerRow).getByRole("button", {name: "Clear LLM Router base URL"})
-            const urlInput = within(routerRow).getByRole("textbox", {name: "LLM Router base URL"})
-            const doneButton = within(routerRow).getByRole("button", {name: "Done"})
-
-            await user.click(clearButton)
-            await user.click(urlInput)
-            await user.paste(NEW_ENDPOINT)
-            await user.click(doneButton)
-
-            within(routerRow).getByText(NEW_ENDPOINT)
-            expect(within(routerRow).queryByTitle("Saved")).not.toBeInTheDocument()
-            expect(within(routerRow).getByRole("button", {name: "Save"})).toBeEnabled()
         })
 
         it("shows Not set with an Add button until a router URL is added", async () => {
