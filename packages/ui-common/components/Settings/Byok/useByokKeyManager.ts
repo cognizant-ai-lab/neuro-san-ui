@@ -60,16 +60,26 @@ export type PersistKey = (
 const hasEndpoint = (vendor: LLMProvider): boolean => Object.hasOwn(LLM_PROVIDER_ENDPOINT_FIELD, vendor)
 
 /**
- * Returns the other provider with a saved key that is sent in the same `llm_config` field as `vendor`'s key, if any.
- * Only one of them can be saved, since the network can only get one key in that field.
+ * Returns the other provider whose key is sent in the same `llm_config` field as `vendor`'s key and that `hasKey` says
+ * has a key, if any.
  */
-export const getConflictingProvider = (vendor: LLMProvider, apiKeys: ApiKeysMap): LLMProvider | undefined =>
+const findSameFieldProvider = (
+    vendor: LLMProvider,
+    hasKey: (provider: LLMProvider) => boolean
+): LLMProvider | undefined =>
     LLM_PROVIDERS.find(
         (other) =>
             other !== vendor &&
             LLM_PROVIDER_API_KEY_FIELD[other] === LLM_PROVIDER_API_KEY_FIELD[vendor] &&
-            Boolean(getApiKey(apiKeys, other))
+            hasKey(other)
     )
+
+/**
+ * Returns the other provider with a saved key that is sent in the same `llm_config` field as `vendor`'s key, if any.
+ * Only one of them can be saved, since the network can only get one key in that field.
+ */
+export const getConflictingProvider = (vendor: LLMProvider, apiKeys: ApiKeysMap): LLMProvider | undefined =>
+    findSameFieldProvider(vendor, (other) => Boolean(getApiKey(apiKeys, other)))
 
 interface LLMProviderDefinition {
     readonly endpointHelperText?: string
@@ -375,14 +385,6 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
         [activeConfigs, apiEndpoints, apiKeys, draftEndpoints, draftKeys]
     )
 
-    const handleClose = useCallback(() => {
-        if (getDirtyDrafts().length > 0) {
-            setShowUnsavedChangesModal(true)
-        } else {
-            onClose?.()
-        }
-    }, [getDirtyDrafts, onClose])
-
     const clearDrafts = useCallback(() => {
         savingKeys.current.clear()
         setKeyTestResults({})
@@ -397,6 +399,22 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
         clearDrafts()
         onClose?.()
     }, [clearDrafts, onClose])
+
+    const handleClose = useCallback(() => {
+        const dirtyDrafts = getDirtyDrafts()
+        // Each row's draft starts as its saved key, so the drafts are the keys that saving would leave
+        const collides = ({vendor}: ByokProviderItem) =>
+            Boolean(draftKeys[vendor]) &&
+            findSameFieldProvider(vendor, (other) => Boolean(draftKeys[other])) !== undefined
+        if (dirtyDrafts.length === 0) {
+            onClose?.()
+        } else if (dirtyDrafts.every((draft) => collides(draft))) {
+            // The only changes are keys that can't both be saved, like an OpenAI key and a router key, so drop them
+            handleDiscard()
+        } else {
+            setShowUnsavedChangesModal(true)
+        }
+    }, [draftKeys, getDirtyDrafts, handleDiscard, onClose])
 
     const handleSave = useCallback(async () => {
         const now = Date.now()
