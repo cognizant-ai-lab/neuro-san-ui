@@ -23,7 +23,7 @@ set -o nounset
 set -o pipefail
 
 # Use this version to obtain the types from the Neuro-san library.
-NEURO_SAN_VERSION=0.7.29
+NEURO_SAN_VERSION=0.7.30
 
 # Where the OpenAPI spec is located within the Neuro-san release source archive.
 SPEC_PATH_IN_ARCHIVE="neuro-san-${NEURO_SAN_VERSION}/neuro_san/api/grpc/agent_service.json"
