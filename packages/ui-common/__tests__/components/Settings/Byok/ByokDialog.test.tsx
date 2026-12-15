@@ -169,7 +169,7 @@ describe("ByokDialog", () => {
             expect(settings.apiEndpoints["LLM Router"]).toBe(ROUTER_ENDPOINT)
         })
 
-        it("drops trailing slashes from the router URL when leaving the field", async () => {
+        it("trims spaces and trailing slashes from the router URL when leaving the field", async () => {
             global.fetch = mockFetch({}, true)
             render(<ByokDialog id="test-byok-dialog" />)
 
