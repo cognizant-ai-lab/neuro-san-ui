@@ -22,9 +22,24 @@ set -o errtrace
 set -o nounset
 set -o pipefail
 
-export NEURO_SAN_SERVER_URL=https://neuro-san-dev.decisionai.ml
+# Use this version to obtain the types from the Neuro-san library.
+NEURO_SAN_VERSION=0.7.30
 
-yarn openapi-typescript "${NEURO_SAN_SERVER_URL}/api/v1/docs" \
+# Where the OpenAPI spec is located within the Neuro-san release source archive.
+SPEC_PATH_IN_ARCHIVE="neuro-san-${NEURO_SAN_VERSION}/neuro_san/api/grpc/agent_service.json"
+
+# Create a temporary working directory and ensure it is cleaned up on exit.
+WORK_DIR="$(mktemp -d)"
+trap 'rm -rf "${WORK_DIR}"' EXIT
+
+# Download the release source archive and extract only the OpenAPI spec from it.
+curl --fail --silent --show-error --location \
+  --output "${WORK_DIR}/neuro-san.tar.gz" \
+  "https://github.com/cognizant-ai-lab/neuro-san/archive/refs/tags/${NEURO_SAN_VERSION}.tar.gz"
+tar --extract --gzip --file="${WORK_DIR}/neuro-san.tar.gz" --directory="${WORK_DIR}" "${SPEC_PATH_IN_ARCHIVE}"
+
+# Generate TypeScript types from the OpenAPI spec using the openapi-typescript package.
+yarn openapi-typescript "${WORK_DIR}/${SPEC_PATH_IN_ARCHIVE}" \
   --enum \
   --immutable \
   --make-paths-enum \
