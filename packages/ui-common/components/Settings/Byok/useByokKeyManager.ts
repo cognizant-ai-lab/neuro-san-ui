@@ -411,7 +411,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
 
     const handleClose = useCallback(() => {
         const unsavedRows = getUnsavedRows()
-        // Each row's draft starts as its saved key, so the drafts are the keys that saving would leave
+        // draftKeys starts as each row's saved key, so it has the key every row would have after saving
         const collides = ({vendor}: ByokProviderItem) =>
             Boolean(draftKeys[vendor]) &&
             findSameFieldProvider(vendor, (other) => Boolean(draftKeys[other])) !== undefined
