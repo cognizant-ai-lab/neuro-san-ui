@@ -125,7 +125,7 @@ const PROVIDER_DEFINITIONS: readonly LLMProviderDefinition[] = [
 export interface ByokProviderItem {
     /** Checkmark fade controller for save indicator. */
     readonly checkmark: CheckmarkFade
-    /** Help text shown under the endpoint URL while it's being edited. */
+    /** Help text shown under the endpoint URL. */
     readonly endpointHelperText?: string
     /** Whether the provider has an endpoint URL, saved with its key. */
     readonly hasEndpoint: boolean

@@ -1,4 +1,3 @@
-import CheckIcon from "@mui/icons-material/Check"
 import ClearIcon from "@mui/icons-material/Clear"
 import Visibility from "@mui/icons-material/Visibility"
 import VisibilityOff from "@mui/icons-material/VisibilityOff"
@@ -57,7 +56,7 @@ interface ApiKeyInputProps {
     readonly checkmark: ReturnType<typeof useCheckmarkFade>
     /** Another vendor with a saved or typed key that this vendor's key can't be saved alongside. */
     readonly conflict?: KeyConflict
-    /** Help text shown under the endpoint URL while it's being edited. */
+    /** Help text shown under the endpoint URL. */
     readonly endpointHelperText?: string
     readonly forgetKey: () => void
     readonly id: string
@@ -109,8 +108,6 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
     const [isValidating, setIsValidating] = useState<boolean>(false)
     const [confirmationDialogOpen, setConfirmationDialogOpen] = useState<boolean>(false)
     const [showKey, setShowKey] = useState<boolean>(false)
-    // The endpoint URL is shown as a line of text until the user clicks Add or Edit
-    const [editingEndpoint, setEditingEndpoint] = useState<boolean>(false)
     const renderLogo = (): ReactNode => {
         if (typeof logo === "string") {
             return (
@@ -172,7 +169,6 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
     useEffect(() => {
         setInputValue(persistedValue ?? "")
         setEndpointValue(persistedEndpoint ?? "")
-        setEditingEndpoint(false)
         setKeyValidated(null)
         onResultChange?.(vendor, null)
         onValueChange?.(vendor, persistedValue ?? "")
@@ -336,13 +332,14 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                     <InfoTip title={tooltip} />
                 </Box>
             </Box>
-            {hasEndpoint && editingEndpoint ? (
+            {hasEndpoint ? (
                 <>
                     <SubRow>
                         <TextField
                             autoComplete="off"
                             onBlur={() => changeEndpoint(normalizeEndpoint(endpointValue))}
                             onChange={(e) => changeEndpoint(e.target.value)}
+                            placeholder="Base URL"
                             size="small"
                             slotProps={{
                                 htmlInput: {"aria-label": `${vendor} base URL`},
@@ -366,13 +363,6 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                             value={endpointValue}
                             variant="outlined"
                         />
-                        <Button
-                            onClick={() => setEditingEndpoint(false)}
-                            size="small"
-                            variant="contained"
-                        >
-                            Done
-                        </Button>
                     </SubRow>
                     <SubRow textInset>
                         <Typography
@@ -383,46 +373,6 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                         </Typography>
                     </SubRow>
                 </>
-            ) : null}
-            {hasEndpoint && !editingEndpoint ? (
-                <SubRow textInset>
-                    {endpointValue && endpointValue === persistedEndpoint ? (
-                        <CheckIcon
-                            color="success"
-                            fontSize="small"
-                            titleAccess="Saved"
-                        />
-                    ) : null}
-                    <Typography
-                        color="text.secondary"
-                        variant="body2"
-                    >
-                        Base URL
-                    </Typography>
-                    {endpointValue ? (
-                        <Typography
-                            sx={{fontFamily: "monospace", overflowWrap: "anywhere"}}
-                            variant="body2"
-                        >
-                            {endpointValue}
-                        </Typography>
-                    ) : (
-                        <Typography
-                            color="text.secondary"
-                            sx={{fontStyle: "italic"}}
-                            variant="body2"
-                        >
-                            Not set
-                        </Typography>
-                    )}
-                    <Button
-                        aria-label={`${endpointValue ? "Edit" : "Add"} ${vendor} base URL`}
-                        onClick={() => setEditingEndpoint(true)}
-                        size="small"
-                    >
-                        {endpointValue ? "Edit" : "Add"}
-                    </Button>
-                </SubRow>
             ) : null}
             {showConflict ? (
                 <SubRow textInset>

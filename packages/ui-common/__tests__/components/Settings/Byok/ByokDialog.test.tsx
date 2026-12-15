@@ -123,11 +123,7 @@ describe("ByokDialog", () => {
         const ROUTER_KEY = "router-key"
         const getRouterRow = () => screen.getByTestId("test-byok-dialog-llm-router-input")
 
-        const addRouterUrl = async () => {
-            const addButton = within(getRouterRow()).getByRole("button", {name: "Add LLM Router base URL"})
-            await user.click(addButton)
-            return within(getRouterRow()).getByRole("textbox", {name: "LLM Router base URL"})
-        }
+        const getRouterUrlInput = () => within(getRouterRow()).getByRole("textbox", {name: "LLM Router base URL"})
 
         const enterRouter = async (key: string, url: string) => {
             const routerRow = getRouterRow()
@@ -135,8 +131,7 @@ describe("ByokDialog", () => {
 
             await user.click(keyInput)
             await user.paste(key)
-            const urlInput = await addRouterUrl()
-            await user.click(urlInput)
+            await user.click(getRouterUrlInput())
             await user.paste(url)
         }
 
@@ -144,11 +139,6 @@ describe("ByokDialog", () => {
             await enterRouter(key, url)
             const saveButton = within(getRouterRow()).getByRole("button", {name: "Save"})
             await user.click(saveButton)
-        }
-
-        const editRouterUrl = async () => {
-            const editButton = within(getRouterRow()).getByRole("button", {name: "Edit LLM Router base URL"})
-            await user.click(editButton)
         }
 
         const storeKey = (provider: LLMProvider) =>
@@ -175,7 +165,7 @@ describe("ByokDialog", () => {
 
             await saveRouter(ROUTER_KEY, `  ${ROUTER_ENDPOINT}//`)
 
-            within(getRouterRow()).getByText(ROUTER_ENDPOINT)
+            expect(getRouterUrlInput()).toHaveValue(ROUTER_ENDPOINT)
             expect(useSettingsStore.getState().settings.apiEndpoints["LLM Router"]).toBe(ROUTER_ENDPOINT)
         })
 
@@ -194,7 +184,6 @@ describe("ByokDialog", () => {
             {
                 case: "a saved router's URL is cleared",
                 setup: async () => {
-                    await editRouterUrl()
                     const clearButton = within(getRouterRow()).getByRole("button", {name: "Clear LLM Router base URL"})
                     await user.click(clearButton)
                 },
@@ -227,8 +216,7 @@ describe("ByokDialog", () => {
             expect(getApiKey(settings.apiKeys, "LLM Router")).toBeUndefined()
             expect(settings.apiEndpoints["LLM Router"]).toBeUndefined()
             // The URL stays in the field so the user can fix the key and try again
-            const urlInput = within(getRouterRow()).getByRole("textbox", {name: "LLM Router base URL"})
-            expect(urlInput).toHaveValue(ROUTER_ENDPOINT)
+            expect(getRouterUrlInput()).toHaveValue(ROUTER_ENDPOINT)
         })
 
         it.each([
@@ -245,7 +233,7 @@ describe("ByokDialog", () => {
                 },
                 closes: true,
             },
-        ])("saves an edited URL for a saved router key after Done, from $path", async ({save, closes}) => {
+        ])("saves an edited URL for a saved router key from $path", async ({save, closes}) => {
             const NEW_ENDPOINT = "https://other-router.example.com/v1"
             global.fetch = mockFetch({}, true)
             const onCloseMock = vi.fn()
@@ -256,21 +244,11 @@ describe("ByokDialog", () => {
                     onClose={onCloseMock}
                 />
             )
-            await editRouterUrl()
-            const routerRow = getRouterRow()
-            const clearButton = within(routerRow).getByRole("button", {name: "Clear LLM Router base URL"})
-            const urlInput = within(routerRow).getByRole("textbox", {name: "LLM Router base URL"})
+            const clearButton = within(getRouterRow()).getByRole("button", {name: "Clear LLM Router base URL"})
 
             await user.click(clearButton)
-            await user.click(urlInput)
+            await user.click(getRouterUrlInput())
             await user.paste(NEW_ENDPOINT)
-            await user.click(within(routerRow).getByRole("button", {name: "Done"}))
-
-            // Done only closes the URL field, so the new URL shows but isn't saved yet
-            within(routerRow).getByText(NEW_ENDPOINT)
-            expect(within(routerRow).queryByTitle("Saved")).not.toBeInTheDocument()
-            expect(useSettingsStore.getState().settings.apiEndpoints["LLM Router"]).toBe(ROUTER_ENDPOINT)
-
             await save()
 
             await waitFor(() =>
@@ -280,31 +258,16 @@ describe("ByokDialog", () => {
             expect(onCloseMock).toHaveBeenCalledTimes(closes ? 1 : 0)
         })
 
-        it("shows a saved router URL as a summary line until Edit is clicked", async () => {
-            storeKey("LLM Router")
+        it.each([
+            {case: "the saved router URL", saved: true, value: ROUTER_ENDPOINT},
+            {case: "nothing when no router URL is saved", saved: false, value: ""},
+        ])("shows $case in the base URL field", ({saved, value}) => {
+            if (saved) {
+                storeKey("LLM Router")
+            }
             render(<ByokDialog id="test-byok-dialog" />)
-            const routerRow = getRouterRow()
-            within(routerRow).getByText(ROUTER_ENDPOINT)
-            within(routerRow).getByTitle("Saved")
-            expect(within(routerRow).queryByRole("textbox", {name: "LLM Router base URL"})).not.toBeInTheDocument()
 
-            await editRouterUrl()
-
-            expect(within(routerRow).getByRole("textbox", {name: "LLM Router base URL"})).toHaveValue(ROUTER_ENDPOINT)
-        })
-
-        it("shows Not set with an Add button until a router URL is added", async () => {
-            render(<ByokDialog id="test-byok-dialog" />)
-            const routerRow = getRouterRow()
-            within(routerRow).getByText("Not set")
-            expect(within(routerRow).queryByRole("textbox", {name: "LLM Router base URL"})).not.toBeInTheDocument()
-            expect(within(routerRow).queryByTitle("Saved")).not.toBeInTheDocument()
-
-            await addRouterUrl()
-            const doneButton = within(routerRow).getByRole("button", {name: "Done"})
-            await user.click(doneButton)
-
-            within(routerRow).getByText("Not set")
+            expect(getRouterUrlInput()).toHaveValue(value)
         })
 
         it.each(MISSING_URL_CASES)(
@@ -361,7 +324,6 @@ describe("ByokDialog", () => {
 
         it("explains that the router uses the OpenAI API format and can't be used with an OpenAI key", async () => {
             render(<ByokDialog id="test-byok-dialog" />)
-            await addRouterUrl()
 
             expect(
                 within(getRouterRow()).getByText(/uses the OpenAI API format.*can't be used with an OpenAI key/u)
@@ -430,8 +392,7 @@ describe("ByokDialog", () => {
             {
                 case: "a router URL is typed with no key",
                 setup: async () => {
-                    const urlInput = await addRouterUrl()
-                    await user.click(urlInput)
+                    await user.click(getRouterUrlInput())
                     await user.paste(ROUTER_ENDPOINT)
                 },
                 savedRouterKey: undefined,
