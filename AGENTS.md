@@ -4,7 +4,8 @@
 - Neuro SAN is a Python framework for multi-agent LLM systems. Each agent network is declared in a `.hocon` file
   (agents, their instructions, tools and LLM config), and a Neuro SAN server runs the networks and exposes them over
   HTTP. This UI browses, visualizes and chats with those networks.
-- **Tech Stack:** Typescript 5.9.3, Next.js 16.4.3, MUI 9+ for UI widgets, Node 26+, yarn 4+.
+- **Tech Stack:** TypeScript, Next.js, MUI for UI widgets, Node and yarn. Versions are in the root `package.json`
+  (`engines`, `packageManager`) and the `catalogs` section of `.yarnrc.yml`.
 
 ## Repository layout
 
@@ -83,21 +84,20 @@ yarn commit-check                           # All of the above, as CI runs them.
 ```
 
 - When addressing linter errors, run `yarn lint --fix` to automatically fix issues where possible.
-- Run `yarn check-format --write <path>` to fix Prettier issues. `yarn lint --fix` won't fix long lines.
+- Run `yarn prettier --write <path>` to fix Prettier issues. `yarn lint --fix` won't fix long lines.
 - Run `nvm use` first.
 - A new git worktree has no `packages/ui-common/generated/`. Run `yarn generate` before linting or type-checking.
 
 ## Code Style & Conventions
 
 - Use TypeScript and React. Avoid JavaScript, class components, and `any` type.
-- Follow clean design principles and single responsibility.
 - Annotate variables, functions, and components with types.
 - Avoid reinventing the wheel; use existing libraries and components where possible.
 - Extract a shared function, hook or component instead of copy-pasting code.
 - Source files carry the Apache 2.0 license header (copy it from a neighboring file).
 - Follow Google TypeScript Style Guide and Airbnb React/JSX Style Guide. Format with prettier and lint with ESLint.
 - Use camelCase for variable and function names, PascalCase for React components, and UPPER_CASE for constants.
-- Use descriptive names for variables, functions, and components. Avoid abbreviations unless they are widely recognized.
+- Avoid abbreviations unless they are widely recognized.
 - Use TypeScript types and interfaces to define props and state. Avoid heavy casts unless absolutely necessary.
 - Prefer existing DOM and library types (e.g. `KeyboardEvent["key"]`) over a bare `string` or `number`.
 - Fix the root cause, not the symptom. For example, add the missing prop or callback instead of remounting with `key`.
