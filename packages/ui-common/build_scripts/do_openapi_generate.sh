@@ -38,12 +38,13 @@ curl --fail --silent --show-error --location \
   "https://github.com/cognizant-ai-lab/neuro-san/archive/refs/tags/${NEURO_SAN_VERSION}.tar.gz"
 tar --extract --gzip --file="${WORK_DIR}/neuro-san.tar.gz" --directory="${WORK_DIR}" "${SPEC_PATH_IN_ARCHIVE}"
 
-# Generate TypeScript types from the OpenAPI spec using the openapi-typescript package.
-yarn openapi-typescript "${WORK_DIR}/${SPEC_PATH_IN_ARCHIVE}" \
+# Generate TypeScript types from the OpenAPI spec using the openapi-typescript package. It is installed in the
+# openapi-codegen workspace, which runs commands from its own directory, so the output path must be absolute.
+yarn workspace @cognizant-ai-lab/openapi-codegen openapi-typescript "${WORK_DIR}/${SPEC_PATH_IN_ARCHIVE}" \
   --enum \
   --immutable \
   --make-paths-enum \
   --empty-objects-unknown \
   --root-types \
   --root-types-no-schema-prefix \
-  --output ./generated/neuro-san/NeuroSanClient.ts 
+  --output "$(pwd)/generated/neuro-san/NeuroSanClient.ts" 

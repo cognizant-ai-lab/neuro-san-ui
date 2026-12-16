@@ -137,16 +137,16 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
     const updateSettings = useSettingsStore((state) => state.updateSettings)
 
     const [keyTestResults, setKeyTestResults] = useState<Partial<Record<LLMProvider, ApiKeyFailure | null>>>({})
-    const currentDrafts = useRef<Record<string, string>>({})
-    const savingKeys = useRef(new Map<LLMProvider, {id: symbol; key: string; result: Promise<boolean>}>())
+    const currentDraftsRef = useRef<Record<string, string>>({})
+    const savingKeysRef = useRef(new Map<LLMProvider, {id: symbol; key: string; result: Promise<boolean>}>())
     const [draftKeys, setDraftKeys] = useState<Record<string, string>>({})
     const [showUnsavedChangesModal, setShowUnsavedChangesModal] = useState<boolean>(false)
 
     useEffect(
         () => () => {
             // Invalidate pending validation so it cannot save a key after this dialog unmounts.
-            savingKeys.current.clear()
-            currentDrafts.current = {}
+            savingKeysRef.current.clear()
+            currentDraftsRef.current = {}
         },
         []
     )
@@ -187,7 +187,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
                 if (key && !allowUnverified) {
                     const result = await PROVIDER_DEFINITIONS.find((def) => def.vendor === vendor).onTest(key)
                     // An edit or discard while testing invalidates this save.
-                    if (savingKeys.current.get(vendor)?.id !== id || currentDrafts.current[vendor] !== key) {
+                    if (savingKeysRef.current.get(vendor)?.id !== id || currentDraftsRef.current[vendor] !== key) {
                         return false
                     }
                     setKeyTestResults((prev) => ({
@@ -206,8 +206,8 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
                         },
                     },
                 })
-                const {[vendor]: _savedDraft, ...remainingDrafts} = currentDrafts.current
-                currentDrafts.current = remainingDrafts
+                const {[vendor]: _savedDraft, ...remainingDrafts} = currentDraftsRef.current
+                currentDraftsRef.current = remainingDrafts
                 checkmark.trigger()
                 setDraftKeys((prev) => {
                     const {[vendor]: _, ...rest} = prev
@@ -217,27 +217,28 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
             }
 
             if (!key) {
-                savingKeys.current.delete(vendor)
+                savingKeysRef.current.delete(vendor)
                 return save()
             }
 
-            const existing = savingKeys.current.get(vendor)
+            const existing = savingKeysRef.current.get(vendor)
             if (existing?.key === key) {
                 return existing.result
             }
 
-            const canSaveUnverified = keyTestResults[vendor]?.canSaveUnverified && currentDrafts.current[vendor] === key
+            const canSaveUnverified =
+                keyTestResults[vendor]?.canSaveUnverified && currentDraftsRef.current[vendor] === key
             if (existing || (allowUnverified && !canSaveUnverified)) {
                 return false
             }
 
             const pending = {id, key, result: Promise.resolve().then(save)}
-            savingKeys.current.set(vendor, pending)
+            savingKeysRef.current.set(vendor, pending)
             try {
                 return await pending.result
             } finally {
-                if (savingKeys.current.get(vendor) === pending) {
-                    savingKeys.current.delete(vendor)
+                if (savingKeysRef.current.get(vendor) === pending) {
+                    savingKeysRef.current.delete(vendor)
                 }
             }
         },
@@ -245,7 +246,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
     )
 
     const handleValueChange = useCallback((vendor: LLMProvider, value: string) => {
-        currentDrafts.current[vendor] = value
+        currentDraftsRef.current[vendor] = value
         setDraftKeys((prev) => ({...prev, [vendor]: value}))
     }, [])
 
@@ -283,9 +284,9 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
     }, [getDirtyDrafts, onClose])
 
     const clearDrafts = useCallback(() => {
-        savingKeys.current.clear()
+        savingKeysRef.current.clear()
         setKeyTestResults({})
-        currentDrafts.current = {}
+        currentDraftsRef.current = {}
         setDraftKeys({})
         setShowUnsavedChangesModal(false)
     }, [])
@@ -306,8 +307,8 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
             saved.every(Boolean) &&
             activeConfigs.every(
                 ({vendor}) =>
-                    currentDrafts.current[vendor] === undefined ||
-                    currentDrafts.current[vendor] ===
+                    currentDraftsRef.current[vendor] === undefined ||
+                    currentDraftsRef.current[vendor] ===
                         (getApiKey(useSettingsStore.getState().settings.apiKeys, vendor) ?? "")
             )
         ) {

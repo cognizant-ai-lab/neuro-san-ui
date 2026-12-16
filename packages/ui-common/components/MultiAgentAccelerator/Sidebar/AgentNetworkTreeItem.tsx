@@ -332,7 +332,7 @@ export const AgentNetworkTreeItem: FC<AgentNetworkNodeProps> = ({
                         )}
                     </Box>
                 </TreeItemContent>
-                {children && <TreeItemGroupTransition {...getGroupTransitionProps()} />}
+                {Boolean(children) && <TreeItemGroupTransition {...getGroupTransitionProps()} />}
             </TreeItemRoot>
         </TreeItemProvider>
     )

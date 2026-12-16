@@ -1,5 +1,5 @@
 import {createTheme, Theme, ThemeProvider} from "@mui/material/styles"
-import {fireEvent, render, screen, waitFor} from "@testing-library/react"
+import {render, screen, waitFor} from "@testing-library/react"
 import userEvent, {UserEvent} from "@testing-library/user-event"
 
 import {withStrictMocks} from "../../../../../__tests__/common/strictMocks"
@@ -96,12 +96,12 @@ describe("ChatBot", () => {
         expect(screen.queryByTestId("chat-common")).not.toBeInTheDocument()
     })
 
-    it("Should track the pointer over the launcher orb and reset on leave", () => {
+    it("Should track the pointer over the launcher orb and reset on leave", async () => {
         renderChatBot()
 
         const orb = document.getElementById(`chatbot-icon-${mockProps.id}`)
-        fireEvent.pointerMove(orb, {clientX: 20, clientY: 20})
-        fireEvent.pointerLeave(orb)
+        await user.pointer({target: orb, coords: {clientX: 20, clientY: 20}})
+        await user.unhover(orb)
 
         expect(orb).toBeInTheDocument()
     })
@@ -236,8 +236,8 @@ describe("ChatBot", () => {
         renderChatBot()
 
         const orb = document.getElementById(`chatbot-icon-${mockProps.id}`)
-        fireEvent.pointerMove(orb, {clientX: 20, clientY: 20})
-        fireEvent.pointerLeave(orb)
+        await user.pointer({target: orb, coords: {clientX: 20, clientY: 20}})
+        await user.unhover(orb)
 
         // Open then close so both the reduced-motion initial and exit variants are used
         await user.click(screen.getByTestId("ContactSupportIcon").closest("div"))

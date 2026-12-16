@@ -46,7 +46,6 @@
         "fake-indexeddb": "catalog:default",
         "fix-esm-import-path": "1.10.3",
         "globals": "catalog:default",
-        "openapi-typescript": "7.13.0",
         "react": "catalog:default",
         "react-dom": "catalog:default",
         "typescript": "catalog:default",
@@ -63,7 +62,7 @@
         "next-auth": "5.0.0-beta.32",
         "react": "^19.2.4",
         "react-dom": "^19.2.4",
-        "typescript": "^5.9.3"
+        "typescript": "^6.0.0"
     },
     "repository": {
         "type": "git",
