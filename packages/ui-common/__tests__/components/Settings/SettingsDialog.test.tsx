@@ -649,6 +649,7 @@ describe("SettingsDialog", () => {
 
         // Simulate the onChange event with a new color value.
         // Can't do this in a more "user-like" way since JSDom doesn't really implement the color-picker input.
+        // eslint-disable-next-line testing-library/prefer-user-event -- userEvent cannot type into a color input
         fireEvent.change(colorInput, {target: {value: color}})
 
         const appearanceSettings = useSettingsStore.getState().settings.appearance

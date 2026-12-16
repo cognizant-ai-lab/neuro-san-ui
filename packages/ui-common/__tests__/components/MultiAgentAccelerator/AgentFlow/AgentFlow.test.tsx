@@ -230,9 +230,11 @@ describe("AgentFlow", () => {
      * the node's onClick needs. This is rooted in an upstream @testing-library/user-event bug, so switch
      * back to userEvent once it's fixed. See https://github.com/xyflow/xyflow/issues/2461#issuecomment-3402243495
      */
+    // eslint-disable-next-line testing-library/prefer-user-event -- userEvent breaks @xyflow/react in jsdom, see above
     const clickFlowNode = (node: Element | null) => fireEvent.click(node)
 
     // Presses a key on a React Flow node. Uses fireEvent for the same jsdom/xyflow reason as clickFlowNode above.
+    // eslint-disable-next-line testing-library/prefer-user-event -- userEvent breaks @xyflow/react in jsdom, see above
     const pressKeyOnFlowNode = (element: Element | null, key: string) => fireEvent.keyDown(element, {key})
 
     const verifyAgentNodes = (container: HTMLElement) => {
@@ -348,7 +350,7 @@ describe("AgentFlow", () => {
             expect(depthDivElements.length).toBe(expectedNetworkDepth)
         })
 
-        // eslint-disable-next-line max-len -- conflicts with prettier
+        // eslint-disable-next-line @stylistic/max-len -- conflicts with prettier
         it("Should allow switching to heatmap display and not show radial guides with linear display mode", async () => {
             const {container} = renderAgentFlowComponent()
 

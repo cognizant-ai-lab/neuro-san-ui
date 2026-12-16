@@ -335,7 +335,7 @@ export const useThoughtBubbles = ({
 
     // When each bubble entered, by bubble id. Insertion order is the display order, and enteredAt holds back the
     // connecting lines until the bubble's entrance delay has passed.
-    const [enteredAt, setEnteredAt] = useState<ReadonlyMap<string, number>>(new Map())
+    const [enteredAt, setEnteredAt] = useState<ReadonlyMap<string, number>>(() => new Map())
 
     useEffect(() => {
         const currentIds = new Set(sortedConversations.map((conversation) => getBubbleId(conversation)))
@@ -373,23 +373,23 @@ export const useThoughtBubbles = ({
     //#region: Truncation
 
     // Text elements by bubble id, measured to see whether their text overflows the collapsed bubble
-    const textRefs = useRef<Map<string, HTMLDivElement>>(new Map())
+    const textElementsRef = useRef<Map<string, HTMLDivElement>>(new Map())
     const registerTextRef = useCallback((bubbleId: string, element: HTMLDivElement | null) => {
         if (element) {
-            textRefs.current.set(bubbleId, element)
+            textElementsRef.current.set(bubbleId, element)
         } else {
-            textRefs.current.delete(bubbleId)
+            textElementsRef.current.delete(bubbleId)
         }
     }, [])
 
-    const [truncatedBubbles, setTruncatedBubbles] = useState<Set<string>>(new Set())
+    const [truncatedBubbles, setTruncatedBubbles] = useState<Set<string>>(() => new Set())
 
     // Measure once the bubbles have rendered, only when nothing is hovered (so expanded bubbles are not measured)
     useEffect(() => {
         if (hoveredBubbleId !== null) return
 
         const newTruncated = new Set<string>()
-        textRefs.current.forEach((element, bubbleId) => {
+        textElementsRef.current.forEach((element, bubbleId) => {
             if (element.scrollHeight > element.clientHeight) {
                 newTruncated.add(bubbleId)
             }
@@ -414,12 +414,12 @@ export const useThoughtBubbles = ({
     )
 
     // Line elements by key, so positions can be updated without re-rendering
-    const lineRefs = useRef<Map<string, SVGLineElement>>(new Map())
+    const lineElementsRef = useRef<Map<string, SVGLineElement>>(new Map())
     const registerLineRef = useCallback((lineKey: string, element: SVGLineElement | null) => {
         if (element) {
-            lineRefs.current.set(lineKey, element)
+            lineElementsRef.current.set(lineKey, element)
         } else {
-            lineRefs.current.delete(lineKey)
+            lineElementsRef.current.delete(lineKey)
         }
     }, [])
 
@@ -431,7 +431,7 @@ export const useThoughtBubbles = ({
                 if (!shouldShowLines(bubbleId, index, time)) return
 
                 measureLines(conversation, index, activeAgentIds).forEach(({key, x1, y1, x2, y2}) => {
-                    const lineElement = lineRefs.current.get(key)
+                    const lineElement = lineElementsRef.current.get(key)
                     if (lineElement) {
                         lineElement.setAttribute("x1", String(x1))
                         lineElement.setAttribute("y1", String(y1))

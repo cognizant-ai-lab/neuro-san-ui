@@ -175,7 +175,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     const temporaryNetworks = useTempNetworksStore((state) => state.tempNetworks)
 
     // Track newly added temp networks so we can highlight them
-    const [newlyAddedTemporaryNetworks, setNewlyAddedTemporaryNetworks] = useState<Set<string>>(new Set())
+    const [newlyAddedTemporaryNetworks, setNewlyAddedTemporaryNetworks] = useState<Set<string>>(() => new Set())
 
     const [networkIconSuggestions, setNetworkIconSuggestions] = useState<NetworkIconSuggestions>({})
 
@@ -198,7 +198,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     )
 
     // LLM providers for which BYOK keys are supported by the current network
-    const [supportedByokProviders, setSupportedByokProviders] = useState<ReadonlySet<LLMProvider>>(new Set())
+    const [supportedByokProviders, setSupportedByokProviders] = useState<ReadonlySet<LLMProvider>>(() => new Set())
 
     // The sly_data_schema advertised by the current network, if any. Drives schema hints in the sly_data dialog.
     const [slyDataSchema, setSlyDataSchema] = useState<Record<string, unknown> | undefined>(undefined)
@@ -206,7 +206,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     const neuroSanURL = useSettingsStore((state) => state.settings.externalServices.neuroSanUrl) ?? defaultNeuroSanUrl
 
     // Tracks how many times each agent has been involved in the conversation
-    const [agentCounts, setAgentCounts] = useState<Map<string, number>>(new Map())
+    const [agentCounts, setAgentCounts] = useState<Map<string, number>>(() => new Map())
 
     // Common function to change the selected network and reset related state
     const changeSelectedNetwork = useCallback((next: string | null) => {
@@ -481,7 +481,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     }, [])
 
     useEffect(() => {
-        ;(async () => {
+        void (async () => {
             try {
                 const networksTmp: readonly AgentInfo[] = await getAgentNetworks(neuroSanURL)
                 setNetworks(networksTmp)
@@ -529,7 +529,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     }, [neuroSanURL, selectedNetwork, username])
 
     useEffect(() => {
-        ;(async () => {
+        void (async () => {
             if (networks?.length > 0) {
                 try {
                     const suggestions = await getNetworkIconSuggestions(networks)
@@ -543,7 +543,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     }, [networks])
 
     useEffect(() => {
-        ;(async () => {
+        void (async () => {
             if (selectedNetwork) {
                 try {
                     const connectivity: ConnectivityResponse = await getConnectivity(
@@ -579,7 +579,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     }, [networkDisplayName, neuroSanURL, selectedNetwork, username])
 
     useEffect(() => {
-        ;(async () => {
+        void (async () => {
             if (agentsInNetwork.length > 0) {
                 try {
                     const connectivity: ConnectivityResponse = {connectivity_info: agentsInNetwork}

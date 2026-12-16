@@ -373,13 +373,15 @@ describe("Navbar", () => {
         expect(onStartTour).toHaveBeenCalledTimes(1)
     })
 
-    it("does not use client-side navigation when a modifier key is held", () => {
+    it("does not use client-side navigation when a modifier key is held", async () => {
         const onNavigate = vi.fn()
         const preventNavigation = (event: Event) => event.preventDefault()
         document.addEventListener("click", preventNavigation)
         renderNavbar("/multiAgentAccelerator", onNavigate)
 
-        fireEvent.click(screen.getByRole("link", {hidden: true, name: "User Guide"}), {metaKey: true})
+        await user.keyboard("{Meta>}")
+        await user.click(screen.getByRole("link", {hidden: true, name: "User Guide"}))
+        await user.keyboard("{/Meta}")
 
         document.removeEventListener("click", preventNavigation)
         expect(onNavigate).not.toHaveBeenCalled()

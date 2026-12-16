@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-/* eslint-disable max-len */
+/* eslint-disable @stylistic/max-len */
 // User agent strings for testing
 export const USER_AGENTS = {
     CHROME_MAC:
@@ -28,4 +28,4 @@ export const USER_AGENTS = {
     FIREFOX_MAC: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:142.0) Gecko/20100101 Firefox/142.0",
     FIREFOX_WINDOWS: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:142.0) Gecko/20100101 Firefox/142.0",
 } as const
-/* eslint-enable max-len */
+/* eslint-enable @stylistic/max-len */

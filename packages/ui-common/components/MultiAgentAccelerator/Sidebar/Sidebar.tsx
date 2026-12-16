@@ -338,12 +338,12 @@ export const Sidebar: FC<SidebarProps> = ({
                             {neuroSanServerStatus?.healthCheckResponse?.versions?.["neuro-san-studio"] ?? "unknown"}
                         </Typography>
                     </Box>
-                    {!neuroSanServerStatus?.success && neuroSanServerStatus?.httpStatus && (
+                    {!neuroSanServerStatus?.success && Boolean(neuroSanServerStatus?.httpStatus) && (
                         <>
                             {
                                 <Typography variant="body2">
                                     <strong>HTTP status:</strong>{" "}
-                                    {/* eslint-disable-next-line max-len -- feels unnatural to break it */}
+                                    {/* eslint-disable-next-line @stylistic/max-len -- feels unnatural to break it */}
                                     {`${neuroSanServerStatus.httpStatus} (${httpStatus[neuroSanServerStatus.httpStatus] ?? "Unknown status"})`}
                                 </Typography>
                             }

@@ -69,7 +69,7 @@ export const PublishSettings: FC<PublishSettingsProps> = ({id}) => {
     const effectiveServerUrl = savedServerUrl || defaultServerUrl
 
     const [protocol, setProtocol] = useState<Protocol>(effectiveServerUrl.startsWith("http://") ? "http" : "https")
-    const [hostInput, setHostInput] = useState(stripProtocol(effectiveServerUrl))
+    const [hostInput, setHostInput] = useState(() => stripProtocol(effectiveServerUrl))
     const [isServerReachable, setIsServerReachable] = useState<boolean | null>(null)
     const [orgNameInput, setOrgNameInput] = useState(savedOrgName)
     const savedCheckmark = useCheckmarkFade()

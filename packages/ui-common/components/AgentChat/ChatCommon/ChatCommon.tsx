@@ -326,7 +326,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
 
     // To accumulate current response, which will be different from the contents of the output window if there is a
     // chat session
-    const currentResponse = useRef<string>("")
+    const currentResponseRef = useRef<string>("")
 
     // Ref for output text area, so we can auto scroll it
     const chatOutputRef = useRef(null)
@@ -335,7 +335,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
     const chatInputRef = useRef(null)
 
     // Controller for cancelling fetch request
-    const controller = useRef<AbortController>(null)
+    const abortControllerRef = useRef<AbortController>(null)
 
     // For tracking if we're auto-scrolling. A button allows the user to enable or disable auto-scrolling.
     const [autoScrollEnabled, setAutoScrollEnabled] = useState<boolean>(true)
@@ -408,7 +408,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
           }
 
     // Keeps track of whether the agent completed its task
-    const succeeded = useRef<boolean>(false)
+    const succeededRef = useRef<boolean>(false)
 
     const networkDisplayName = useMemo(
         () => toDisplayName(selectedNetwork, useNativeNames),
@@ -425,7 +425,8 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
 
     useEffect(() => {
         // Delay for a second before focusing on the input area; gets around ChatBot stealing focus.
-        setTimeout(() => chatInputRef?.current?.focus(), 1000)
+        const focusTimeout = setTimeout(() => chatInputRef?.current?.focus(), 1000)
+        return () => clearTimeout(focusTimeout)
     }, [])
 
     // Auto scroll chat output window when new content is added
@@ -457,12 +458,12 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
 
     const handleLegacyAgentChunk = useCallback(
         (chunk: string) => {
-            currentResponse.current += chunk
+            currentResponseRef.current += chunk
 
             if (legacyTurnIdRef.current) {
                 // We already have a turn for this response, so just update the text of that turn.
                 setTurns((prev) =>
-                    prev.map((t) => (t.id === legacyTurnIdRef.current ? {...t, text: currentResponse.current} : t))
+                    prev.map((t) => (t.id === legacyTurnIdRef.current ? {...t, text: currentResponseRef.current} : t))
                 )
             } else {
                 // We don't yet have a turn for this response, so create one. On subsequent chunks, we'll just
@@ -472,7 +473,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
                     id: legacyTurnIdRef.current,
                     messageType: ChatMessageType.AGENT,
                     role: MessageRole.Agent,
-                    text: currentResponse.current,
+                    text: currentResponseRef.current,
                 })
             }
         },
@@ -513,7 +514,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
                     role: MessageRole.Warning,
                     text: errorMessage,
                 })
-                succeeded.current = false
+                succeededRef.current = false
             } else if (chatMessage?.text?.trim().length > 0 || !isEmpty(chatMessage.structure)) {
                 // Not an error, so output it if it has text or a structure.
                 // This is the normal happy path for an incoming message.
@@ -530,7 +531,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
                 })
                 if (chatMessage?.text?.trim().length > 0) {
                     // Append to current response if present
-                    currentResponse.current += chatMessage.text
+                    currentResponseRef.current += chatMessage.text
                 }
             }
         },
@@ -544,7 +545,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
         (chunk: string): void => {
             // Give container a chance to process the chunk first
             const onChunkReceivedResult = onChunkReceived?.(chunk) ?? true
-            succeeded.current = succeeded.current || onChunkReceivedResult
+            succeededRef.current = succeededRef.current || onChunkReceivedResult
 
             if (isLegacyAgentType(selectedNetwork)) {
                 // For legacy agents, we either get plain text or Markdown. Just output it as-is.
@@ -564,8 +565,8 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
         setIsAwaitingLlm(false)
         setChatInput("")
 
-        setPreviousResponse?.(selectedNetwork, currentResponse.current)
-        currentResponse.current = ""
+        setPreviousResponse?.(selectedNetwork, currentResponseRef.current)
+        currentResponseRef.current = ""
         legacyTurnIdRef.current = null
     }, [setIsAwaitingLlm, setPreviousResponse, selectedNetwork])
 
@@ -574,7 +575,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
      */
     const doRetryLoop = useCallback(
         async (query: string) => {
-            succeeded.current = false
+            succeededRef.current = false
 
             let attemptNumber: number = 0
             let wasAborted: boolean = false
@@ -592,7 +593,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
                         // Send the chat query to the server. This will block until the stream ends from the server
                         await sendLlmRequest(
                             handleChunk,
-                            controller?.current.signal,
+                            abortControllerRef?.current.signal,
                             legacyAgentEndpoint,
                             extraParams,
                             query,
@@ -611,7 +612,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
                         }
                         await sendChatQuery(
                             neuroSanURL,
-                            controller?.current.signal,
+                            abortControllerRef?.current.signal,
                             query,
                             selectedNetwork,
                             handleChunk,
@@ -638,7 +639,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
                         })
                     }
                 }
-            } while (attemptNumber < MAX_AGENT_RETRIES && !succeeded.current)
+            } while (attemptNumber < MAX_AGENT_RETRIES && !succeededRef.current)
             return wasAborted
         },
         [
@@ -780,7 +781,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
             onStreamingStarted?.()
 
             // Set up the abort controller
-            controller.current = new AbortController()
+            abortControllerRef.current = new AbortController()
             setIsAwaitingLlm(true)
 
             try {
@@ -789,7 +790,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
 
                 // Abort condition is handled elsewhere
                 if (!wasAborted) {
-                    if (succeeded.current) {
+                    if (succeededRef.current) {
                         // Success: infer final answer depending on agent type
                         if (isLegacyAgentType(selectedNetwork)) {
                             handleFinalAnswerLegacyAgent()
@@ -829,8 +830,8 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
 
     const handleStop = useCallback(() => {
         try {
-            controller?.current?.abort()
-            controller.current = null
+            abortControllerRef?.current?.abort()
+            abortControllerRef.current = null
             addTurn({
                 id: uuid(),
                 role: MessageRole.Warning,
@@ -905,7 +906,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
         setTurns([])
         resetHistory(selectedNetwork)
         setPreviousUserQuery("")
-        currentResponse.current = ""
+        currentResponseRef.current = ""
     }, [resetHistory, selectedNetwork])
 
     // Expose the handleStop and handleClearChat methods to parent components via ref for external control
@@ -1257,7 +1258,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
                         setTurns([])
                         resetHistory(selectedNetwork)
                         setPreviousUserQuery("")
-                        currentResponse.current = ""
+                        currentResponseRef.current = ""
                     }}
                     okBtnLabel="Yes, clear chat"
                     title={`Clear all chat including history for ${networkDisplayName}?`}
@@ -1380,7 +1381,7 @@ export const ChatCommon = ({ref, ...props}: ChatCommonProps & {ref?: Ref<ChatCom
                 maxRows={MAX_CHAT_INPUT_ROWS}
                 multiline={true}
                 placeholder={getPlaceholder()}
-                ref={chatInputRef}
+                inputRef={chatInputRef}
                 disableUnderline={true}
                 sx={getUserInputSx()}
                 onChange={(event) => {

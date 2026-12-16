@@ -54,7 +54,7 @@ export const CustomerLogo: FC<CustomerLogoProps> = ({
             }
 
             // "auto": use logo.dev service
-            // eslint-disable-next-line max-len -- better to keep URL together
+            // eslint-disable-next-line @stylistic/max-len -- better to keep URL together
             const logoUrl = `${LOGO_DEV_URL}/${encodeURIComponent(customer)}?token=${logoServiceToken}&theme=dark&format=png&size=75`
 
             return (
