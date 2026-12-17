@@ -129,6 +129,20 @@ const isCollapsedSize = (size: PanelSize) => size.asPercentage < 0.5
  * @note Semantics are "oneOf": a key must be supplied for at least one of the named providers. A provider with an
  * endpoint URL, like an LLM router, is only supported when the network accepts both its key and its URL.
  */
+/**
+ * Returns the `llm_config` entries to send for a provider's saved key.
+ * @param provider The LLM provider the key is for
+ * @param key The saved key
+ * @param endpoint The saved endpoint URL, for a provider that has one, like an LLM router
+ * @returns The field and value pairs, like [["openai_api_key", "<router key>"], ["openai_api_base", "<router URL>"]]
+ */
+const getLlmConfigEntries = (provider: LLMProvider, key: string, endpoint: string | undefined): [string, string][] => {
+    const keyEntry: [string, string] = [LLM_PROVIDER_API_KEY_FIELD[provider], key]
+    const endpointField = LLM_PROVIDER_ENDPOINT_FIELD[provider]
+    // Send the router's base URL with its key, so neuro-san sends the key to the router, not OpenAI
+    return endpointField && endpoint ? [keyEntry, [endpointField, endpoint]] : [keyEntry]
+}
+
 const getSupportedLlmProviders = (slyDataSchema: unknown): ReadonlySet<LLMProvider> => {
     // The llm_config fields the network takes, like ["openai_api_key", "openai_api_base", "anthropic_api_key"]
     const fields = getLlmConfigFields(slyDataSchema)
@@ -458,24 +472,18 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
          * by the currently selected network. Only includes keys for providers that are required, plus the endpoint URL
          * for providers that have one, like an LLM router.
          */
+        // Providers the network takes that the user has saved a key for
+        const savedProviders = [...supportedByokProviders].filter((provider) => getApiKey(apiKeys, provider))
+        // The router and OpenAI keys go in the same field, so when both are saved, send the OpenAI key
+        const providersToSend = savedProviders.includes("OpenAI")
+            ? savedProviders.filter((provider) => provider !== "LLM Router")
+            : savedProviders
         const apiKeysSlyData = {
             // For example {openai_api_key: "<router key>", openai_api_base: "<router URL>"}
             llm_config: Object.fromEntries(
-                [...supportedByokProviders].flatMap((provider): [string, string][] => {
-                    // Skip providers the user hasn't saved a key for
-                    const key = getApiKey(apiKeys, provider)
-                    if (!key) {
-                        return []
-                    }
-                    const endpointField = LLM_PROVIDER_ENDPOINT_FIELD[provider]
-                    const endpoint = apiEndpoints[provider]
-                    const entries: [string, string][] = [[LLM_PROVIDER_API_KEY_FIELD[provider], key]]
-                    // Send the router's base URL with its key, so neuro-san sends the key to the router, not OpenAI
-                    if (endpointField && endpoint) {
-                        entries.push([endpointField, endpoint])
-                    }
-                    return entries
-                })
+                providersToSend.flatMap((provider) =>
+                    getLlmConfigEntries(provider, getApiKey(apiKeys, provider), apiEndpoints[provider])
+                )
             ),
         }
 

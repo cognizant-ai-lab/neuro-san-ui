@@ -9,12 +9,10 @@ import InputAdornment from "@mui/material/InputAdornment"
 import {SvgIconProps} from "@mui/material/SvgIcon"
 import TextField from "@mui/material/TextField"
 import Tooltip from "@mui/material/Tooltip"
-import Typography from "@mui/material/Typography"
 import {ComponentType, FC, ChangeEvent as ReactChangeEvent, ReactNode, useEffect, useRef, useState} from "react"
 
 import {isKeyValidationFailure, KeyValidationFailure, KeyValidationResult} from "../../controller/llm/Providers"
 import {LLMProvider} from "../../state/Settings"
-import {SHEEN_RADIUS} from "../../Theme/sheen"
 import {ConfirmationModal} from "../Common/ConfirmationModal"
 import {StatusLight} from "../Common/StatusLight"
 import {FadingCheckmark, useCheckmarkFade} from "./FadingCheckmark"
@@ -23,36 +21,9 @@ import InfoTip from "./InfoTip"
 /** A logo image URL, or an icon component. */
 export type ProviderLogo = string | ComponentType<SvgIconProps>
 
-/** Another vendor whose key is sent in the same field as this vendor's key, so only one of them can be saved. */
-export interface KeyConflict {
-    /** Whether the other vendor's key is saved, not only typed. */
-    readonly isSaved: boolean
-    readonly vendor: LLMProvider
-}
-
-// A row under the key line, in the key field's grid column so it starts where the field does
-const SubRow: FC<{children: ReactNode; textInset?: boolean}> = ({children, textInset}) => (
-    <Box
-        sx={{
-            gridColumn: 3,
-            display: "flex",
-            alignItems: "center",
-            columnGap: 1,
-            // Text lines start past the field's rounded corner, where its border runs straight
-            paddingLeft: textInset ? `${SHEEN_RADIUS}px` : undefined,
-        }}
-    >
-        {children}
-    </Box>
-)
-
 interface ApiKeyInputProps {
     /** Checkmark shown after the key is saved. */
     readonly checkmark: ReturnType<typeof useCheckmarkFade>
-    /** Another vendor with a saved or typed key that this vendor's key can't be saved alongside. */
-    readonly conflict?: KeyConflict
-    /** Help text shown under the endpoint URL. */
-    readonly endpointHelperText?: string
     readonly forgetKey: () => void
     /** Whether this vendor has an endpoint URL, like an LLM router. If so, the URL is shown, required, and saved with
      * the key. */
@@ -71,6 +42,8 @@ interface ApiKeyInputProps {
     readonly placeholder: string
     /** Help shown in the info icon at the end of the key line. */
     readonly tooltip: ReactNode
+    /** Help shown in the info icon at the end of the endpoint URL line, for vendors with `hasEndpoint`. */
+    readonly endpointTooltip?: ReactNode
     readonly vendor: LLMProvider
 }
 
@@ -81,8 +54,7 @@ interface ApiKeyInputProps {
  */
 export const ApiKeyInput: FC<ApiKeyInputProps> = ({
     checkmark,
-    conflict,
-    endpointHelperText,
+    endpointTooltip,
     forgetKey,
     hasEndpoint,
     id,
@@ -159,11 +131,8 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
     }
 
     const isModified = inputValue !== persistedValue || endpointValue !== (persistedEndpoint ?? "")
-    // A key that can't be saved alongside another vendor's saved or typed key, shown once the user enters one
-    const showConflict = conflict !== undefined && Boolean(inputValue) && inputValue !== persistedValue
     // Test and Save need a changed key, and the endpoint URL too for vendors that have one
-    const enableActions =
-        Boolean(inputValue) && isModified && !isValidating && !showConflict && (!hasEndpoint || Boolean(endpointValue))
+    const enableActions = Boolean(inputValue) && isModified && !isValidating && (!hasEndpoint || Boolean(endpointValue))
 
     // Sync with persisted value changes - if the persisted values change from outside
     useEffect(() => {
@@ -193,8 +162,9 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
             data-testid={`${id}-input`}
             sx={{
                 display: "grid",
-                // Logo, vendor name, then the key line and the rows under it
-                gridTemplateColumns: "auto auto minmax(0, 1fr)",
+                // Logo, vendor name, key, then the status light, buttons and info icon. The key keeps some width in
+                // a narrow dialog, and the buttons wrap instead.
+                gridTemplateColumns: "auto auto minmax(120px, 1fr) fit-content(55%)",
                 alignItems: "center",
                 width: "100%",
                 minWidth: 0,
@@ -241,55 +211,53 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                 {vendor}
             </FormLabel>
 
-            <Box sx={{display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.5, rowGap: 1, minWidth: 0}}>
-                <TextField
-                    aria-labelledby={`${id}-label`}
-                    autoComplete="off"
-                    error={showConflict}
-                    onChange={handleValueChange}
-                    placeholder={placeholder}
-                    size="small"
-                    slotProps={{
-                        input: {
-                            endAdornment: (
-                                <InputAdornment position="end">
-                                    <Tooltip title={showKey ? "Hide API key" : "Show API key"}>
-                                        {/*"span" required for tooltip when child is disabled. See:*/}
-                                        {/*https://github.com/mui/material-ui/issues/8416*/}
-                                        <span>
-                                            <IconButton
-                                                aria-label="toggle key visibility"
-                                                disabled={!inputValue}
-                                                onClick={() => setShowKey(!showKey)}
-                                                onMouseDown={(e) => e.preventDefault()}
-                                                size="small"
-                                            >
-                                                {showKey ? (
-                                                    <VisibilityOff fontSize="small" />
-                                                ) : (
-                                                    <Visibility fontSize="small" />
-                                                )}
-                                            </IconButton>
-                                        </span>
-                                    </Tooltip>
-                                    <IconButton
-                                        aria-label="Clear input"
-                                        edge="end"
-                                        onClick={handleClearInput}
-                                        size="small"
-                                    >
-                                        <ClearIcon fontSize="small" />
-                                    </IconButton>
-                                </InputAdornment>
-                            ),
-                        },
-                    }}
-                    sx={{flex: 1}}
-                    // Type depends on whether we're showing or hiding the key
-                    type={showKey ? "text" : "password"}
-                    value={inputValue}
-                    variant="outlined"
-                />
+            <TextField
+                aria-labelledby={`${id}-label`}
+                autoComplete="off"
+                onChange={handleValueChange}
+                placeholder={placeholder}
+                size="small"
+                slotProps={{
+                    input: {
+                        endAdornment: (
+                            <InputAdornment position="end">
+                                <Tooltip title={showKey ? "Hide API key" : "Show API key"}>
+                                    {/*"span" required for tooltip when child is disabled. See:*/}
+                                    {/*https://github.com/mui/material-ui/issues/8416*/}
+                                    <span>
+                                        <IconButton
+                                            aria-label="toggle key visibility"
+                                            disabled={!inputValue}
+                                            onClick={() => setShowKey(!showKey)}
+                                            onMouseDown={(e) => e.preventDefault()}
+                                            size="small"
+                                        >
+                                            {showKey ? (
+                                                <VisibilityOff fontSize="small" />
+                                            ) : (
+                                                <Visibility fontSize="small" />
+                                            )}
+                                        </IconButton>
+                                    </span>
+                                </Tooltip>
+                                <IconButton
+                                    aria-label="Clear input"
+                                    edge="end"
+                                    onClick={handleClearInput}
+                                    size="small"
+                                >
+                                    <ClearIcon fontSize="small" />
+                                </IconButton>
+                            </InputAdornment>
+                        ),
+                    },
+                }}
+                // Type depends on whether we're showing or hiding the key
+                type={showKey ? "text" : "password"}
+                value={inputValue}
+                variant="outlined"
+            />
+            <Box sx={{display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.5, rowGap: 1}}>
                 <StatusLight
                     id={`${id}-status-light`}
                     statusValue={keyValidated === null ? "unknown" : keyValidated ? "green" : "red"}
@@ -334,17 +302,22 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                 </Box>
             </Box>
             {hasEndpoint ? (
-                <SubRow>
+                <>
+                    <FormLabel
+                        htmlFor={`${id}-base-url`}
+                        sx={{gridColumn: 2}}
+                    >
+                        Base URL
+                    </FormLabel>
                     <TextField
                         autoComplete="off"
-                        helperText={endpointHelperText}
+                        id={`${id}-base-url`}
                         // Drops spaces pasted around the URL. Trailing slashes stay, in case the router needs them.
                         onBlur={() => changeEndpoint(endpointValue.trim())}
                         onChange={(e) => changeEndpoint(e.target.value)}
-                        placeholder="Base URL"
+                        placeholder="https://your-router.example.com/v1"
                         size="small"
                         slotProps={{
-                            htmlInput: {"aria-label": `${vendor} base URL`},
                             input: {
                                 endAdornment: (
                                     <InputAdornment position="end">
@@ -360,24 +333,14 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                                 ),
                             },
                         }}
-                        sx={{flex: 1}}
                         type="url"
                         value={endpointValue}
                         variant="outlined"
                     />
-                </SubRow>
-            ) : null}
-            {showConflict ? (
-                <SubRow textInset>
-                    <Typography
-                        color="error"
-                        role="alert"
-                        variant="body2"
-                    >
-                        {`You can't save both ${vendor} and ${conflict.vendor} keys. ` +
-                            `${conflict.isSaved ? "Forget" : "Clear"} the ${conflict.vendor} key first.`}
-                    </Typography>
-                </SubRow>
+                    <Box sx={{justifySelf: "end", ml: 0.5}}>
+                        <InfoTip title={endpointTooltip} />
+                    </Box>
+                </>
             ) : null}
             {onSaveUnverified && enableActions ? (
                 <Box sx={{gridColumn: "1 / -1", display: "flex", gap: 1, justifyContent: "flex-end"}}>

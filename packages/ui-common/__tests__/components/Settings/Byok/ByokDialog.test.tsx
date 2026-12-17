@@ -83,16 +83,23 @@ describe("ByokDialog", () => {
         expect(screen.getByTestId("test-byok-dialog-anthropic-input")).toBeInTheDocument()
     })
 
+    // The router row has two info icons: the key's, then the base URL's
     it.each([
-        {rowTestId: "test-byok-dialog-openai-input", text: "API key for OpenAI."},
+        {rowTestId: "test-byok-dialog-openai-input", iconIndex: 0, text: "API key for OpenAI."},
         {
             rowTestId: "test-byok-dialog-llm-router-input",
+            iconIndex: 0,
             text: "API key for an LLM router that uses the OpenAI API format, such as LiteLLM, OpenRouter, or Otari.",
         },
-    ])("explains the key when hovering the info icon: $text", async ({rowTestId, text}) => {
+        {
+            rowTestId: "test-byok-dialog-llm-router-input",
+            iconIndex: 1,
+            text: "Base URL of the LLM router, ending in the API version, like /v1.",
+        },
+    ])("explains the setting when hovering its info icon: $text", async ({iconIndex, rowTestId, text}) => {
         render(<ByokDialog id="test-byok-dialog" />)
 
-        await user.hover(within(screen.getByTestId(rowTestId)).getByLabelText("setting information"))
+        await user.hover(within(screen.getByTestId(rowTestId)).getAllByLabelText("setting information")[iconIndex])
 
         expect(await screen.findByRole("tooltip")).toHaveTextContent(text)
     })
@@ -123,7 +130,7 @@ describe("ByokDialog", () => {
         const ROUTER_KEY = "router-key"
         const getRouterRow = () => screen.getByTestId("test-byok-dialog-llm-router-input")
 
-        const getRouterUrlInput = () => within(getRouterRow()).getByRole("textbox", {name: "LLM Router base URL"})
+        const getRouterUrlInput = () => within(getRouterRow()).getByRole("textbox", {name: "Base URL"})
 
         const enterRouter = async (key: string, url: string) => {
             const routerRow = getRouterRow()
@@ -322,107 +329,47 @@ describe("ByokDialog", () => {
             expect(getApiKey(useSettingsStore.getState().settings.apiKeys, "Anthropic")).toBe("anthropic-key")
         })
 
-        it("explains that the router uses the OpenAI API format and can't be used with an OpenAI key", async () => {
-            render(<ByokDialog id="test-byok-dialog" />)
-
-            expect(
-                within(getRouterRow()).getByText(/uses the OpenAI API format.*can't be used with an OpenAI key/u)
-            ).toBeVisible()
-        })
-
         const typeOpenAIKey = async () => {
             const openAIRow = screen.getByTestId("test-byok-dialog-openai-input")
             await user.click(within(openAIRow).getByPlaceholderText("sk-..."))
             await user.paste(TEST_API_KEY)
         }
 
-        const ROW_TEST_IDS = {
-            OpenAI: "test-byok-dialog-openai-input",
-            "LLM Router": "test-byok-dialog-llm-router-input",
-        } as const
+        it("saves an OpenAI key and a router key together", async () => {
+            global.fetch = mockFetch({}, true)
+            render(<ByokDialog id="test-byok-dialog" />)
+            const openAIRow = screen.getByTestId("test-byok-dialog-openai-input")
 
-        const typeKey = (provider: keyof typeof ROW_TEST_IDS) =>
-            provider === "OpenAI" ? typeOpenAIKey() : enterRouter(ROUTER_KEY, ROUTER_ENDPOINT)
+            await typeOpenAIKey()
+            await user.click(within(openAIRow).getByRole("button", {name: "Save"}))
+            await saveRouter(ROUTER_KEY, ROUTER_ENDPOINT)
 
-        it.each([
-            {other: "OpenAI", entered: "LLM Router", otherSaved: true, action: "Forget"},
-            {other: "LLM Router", entered: "OpenAI", otherSaved: true, action: "Forget"},
-            {other: "OpenAI", entered: "LLM Router", otherSaved: false, action: "Clear"},
-            {other: "LLM Router", entered: "OpenAI", otherSaved: false, action: "Clear"},
-        ] as const)(
-            "won't save an $entered key while an $other key is there, and says to $action it",
-            async ({other, entered, otherSaved, action}) => {
-                if (otherSaved) {
-                    storeKey(other)
-                }
-                render(<ByokDialog id="test-byok-dialog" />)
-                const row = screen.getByTestId(ROW_TEST_IDS[entered])
-                if (!otherSaved) {
-                    await typeKey(other)
-                }
-                expect(within(row).queryByRole("alert")).not.toBeInTheDocument()
+            const {apiKeys} = useSettingsStore.getState().settings
+            expect(getApiKey(apiKeys, "OpenAI")).toBe(TEST_API_KEY)
+            expect(getApiKey(apiKeys, "LLM Router")).toBe(ROUTER_KEY)
+        })
 
-                await typeKey(entered)
-
-                expect(within(row).getByRole("alert")).toHaveTextContent(
-                    `You can't save both ${entered} and ${other} keys. ${action} the ${other} key first.`
-                )
-                expect(within(row).getByRole("button", {name: "Save"})).toBeDisabled()
-
-                await user.clear(within(row).getByPlaceholderText("sk-..."))
-
-                expect(within(row).queryByRole("alert")).not.toBeInTheDocument()
-            }
-        )
-
-        it.each([
-            {
-                case: "an OpenAI key and a router key are both typed",
-                setup: async () => {
-                    await typeOpenAIKey()
-                    await enterRouter(ROUTER_KEY, ROUTER_ENDPOINT)
-                },
-                savedRouterKey: undefined,
-            },
-            {
-                case: "a router key is saved and an OpenAI key is typed",
-                setup: typeOpenAIKey,
-                savedRouterKey: TEST_API_KEY,
-            },
-            {
-                case: "a router URL is typed with no key",
-                setup: async () => {
-                    await user.click(getRouterUrlInput())
-                    await user.paste(ROUTER_ENDPOINT)
-                },
-                savedRouterKey: undefined,
-            },
-        ])("closes without asking and saves nothing when $case", async ({setup, savedRouterKey}) => {
+        it("closes without asking and saves nothing when a router URL is typed with no key", async () => {
             global.fetch = mockFetch({}, true)
             const onCloseMock = vi.fn()
-            if (savedRouterKey) {
-                storeKey("LLM Router")
-            }
             render(
                 <ByokDialog
                     id="test-byok-dialog"
                     onClose={onCloseMock}
                 />
             )
-            const closeButton = screen.getByRole("button", {name: "close"})
 
-            await setup()
-            await user.click(closeButton)
+            await user.click(getRouterUrlInput())
+            await user.paste(ROUTER_ENDPOINT)
+            await user.click(screen.getByRole("button", {name: "close"}))
 
             expect(onCloseMock).toHaveBeenCalledTimes(1)
             expect(screen.queryByText("Unsaved Changes")).not.toBeInTheDocument()
             expect(global.fetch).not.toHaveBeenCalled()
-            const {apiKeys} = useSettingsStore.getState().settings
-            expect(getApiKey(apiKeys, "OpenAI")).toBeUndefined()
-            expect(getApiKey(apiKeys, "LLM Router")).toBe(savedRouterKey)
+            expect(useSettingsStore.getState().settings.apiEndpoints["LLM Router"]).toBeUndefined()
         })
 
-        it("asks before closing when another key is typed too, then saves only the OpenAI key of the two", async () => {
+        it("asks before closing when OpenAI, router and Anthropic keys are typed, then saves all three", async () => {
             // The key tests stay pending until the end, so both saves are in flight at the same time
             const pendingTests: ((response: Response) => void)[] = []
             global.fetch = vi.fn(
@@ -455,8 +402,9 @@ describe("ByokDialog", () => {
 
             const {apiKeys} = useSettingsStore.getState().settings
             expect(getApiKey(apiKeys, "OpenAI")).toBe(TEST_API_KEY)
-            expect(getApiKey(apiKeys, "LLM Router")).toBeUndefined()
+            expect(getApiKey(apiKeys, "LLM Router")).toBe(ROUTER_KEY)
             expect(getApiKey(apiKeys, "Anthropic")).toBe("anthropic-key")
+            await waitFor(() => expect(onCloseMock).toHaveBeenCalledTimes(1))
         })
     })
 

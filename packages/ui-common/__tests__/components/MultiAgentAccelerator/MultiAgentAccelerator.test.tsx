@@ -1726,7 +1726,8 @@ describe("MultiAgentAccelerator", () => {
             readonly case: string
             /** Fields the network's sly_data schema takes in llm_config. */
             readonly schemaFields: readonly string[]
-            readonly savedProvider: LLMProvider
+            /** Each saved key is "<provider> key", like "OpenAI key". */
+            readonly savedProviders: readonly LLMProvider[]
             readonly expectedLlmConfig: Record<string, string>
         }
 
@@ -1734,25 +1735,31 @@ describe("MultiAgentAccelerator", () => {
             {
                 case: "a router key is saved and the network takes a base URL",
                 schemaFields: [LLM_PROVIDER_API_KEY_FIELD.OpenAI, LLM_PROVIDER_ENDPOINT_FIELD["LLM Router"]],
-                savedProvider: "LLM Router",
+                savedProviders: ["LLM Router"],
                 expectedLlmConfig: {
-                    [LLM_PROVIDER_API_KEY_FIELD["LLM Router"]]: "saved-key",
+                    [LLM_PROVIDER_API_KEY_FIELD["LLM Router"]]: "LLM Router key",
                     [LLM_PROVIDER_ENDPOINT_FIELD["LLM Router"]]: "https://router.example.com/v1",
                 },
             },
             {
                 case: "a router key is saved but the network doesn't take a base URL",
                 schemaFields: [LLM_PROVIDER_API_KEY_FIELD.OpenAI],
-                savedProvider: "LLM Router",
+                savedProviders: ["LLM Router"],
                 expectedLlmConfig: {},
             },
             {
                 case: "an OpenAI key is saved",
                 schemaFields: [LLM_PROVIDER_API_KEY_FIELD.OpenAI, LLM_PROVIDER_ENDPOINT_FIELD["LLM Router"]],
-                savedProvider: "OpenAI",
-                expectedLlmConfig: {[LLM_PROVIDER_API_KEY_FIELD.OpenAI]: "saved-key"},
+                savedProviders: ["OpenAI"],
+                expectedLlmConfig: {[LLM_PROVIDER_API_KEY_FIELD.OpenAI]: "OpenAI key"},
             },
-        ])("should send the right llm_config when $case", async ({expectedLlmConfig, savedProvider, schemaFields}) => {
+            {
+                case: "OpenAI and router keys are both saved",
+                schemaFields: [LLM_PROVIDER_API_KEY_FIELD.OpenAI, LLM_PROVIDER_ENDPOINT_FIELD["LLM Router"]],
+                savedProviders: ["OpenAI", "LLM Router"],
+                expectedLlmConfig: {[LLM_PROVIDER_API_KEY_FIELD.OpenAI]: "OpenAI key"},
+            },
+        ])("should send the right llm_config when $case", async ({expectedLlmConfig, savedProviders, schemaFields}) => {
             vi.mocked(getAgentFunction).mockResolvedValue({
                 function: {
                     sly_data_schema: {
@@ -1769,7 +1776,12 @@ describe("MultiAgentAccelerator", () => {
             } satisfies FunctionResponse)
             useSettingsStore.getState().updateSettings({
                 apiEndpoints: {"LLM Router": "https://router.example.com/v1"},
-                apiKeys: {[savedProvider]: {expiresAt: Number.MAX_SAFE_INTEGER, value: "saved-key"}},
+                apiKeys: Object.fromEntries(
+                    savedProviders.map((provider) => [
+                        provider,
+                        {expiresAt: Number.MAX_SAFE_INTEGER, value: `${provider} key`},
+                    ])
+                ),
             })
 
             renderMultiAgentAccelerator()

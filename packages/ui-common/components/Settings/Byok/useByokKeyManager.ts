@@ -29,15 +29,13 @@ import {
 import {
     API_KEYS_TTL_MS,
     getApiKey,
-    LLM_PROVIDER_API_KEY_FIELD,
     LLM_PROVIDER_ENDPOINT_FIELD,
-    LLM_PROVIDERS,
     LLMProvider,
     useSettingsStore,
 } from "../../../state/Settings"
 import {isDarkMode} from "../../../Theme/Theme"
 import {ApiKeyFailure} from "../ApiKeyErrorBanner"
-import {KeyConflict, ProviderLogo} from "../ApiKeyInput"
+import {ProviderLogo} from "../ApiKeyInput"
 import {useCheckmarkFade} from "../FadingCheckmark"
 
 type CheckmarkFade = ReturnType<typeof useCheckmarkFade>
@@ -58,23 +56,8 @@ export type PersistKey = (
 
 const hasEndpoint = (vendor: LLMProvider): boolean => LLM_PROVIDER_ENDPOINT_FIELD[vendor] !== undefined
 
-/**
- * Returns the other provider whose key is sent in the same `llm_config` field as `vendor`'s key and that `hasKey` says
- * has a key, if any.
- */
-const findSameFieldProvider = (
-    vendor: LLMProvider,
-    hasKey: (provider: LLMProvider) => boolean
-): LLMProvider | undefined =>
-    LLM_PROVIDERS.find(
-        (other) =>
-            other !== vendor &&
-            LLM_PROVIDER_API_KEY_FIELD[other] === LLM_PROVIDER_API_KEY_FIELD[vendor] &&
-            hasKey(other)
-    )
-
 interface LLMProviderDefinition {
-    readonly endpointHelperText?: string
+    readonly endpointTooltip?: string
     readonly getLogo: (darkMode: boolean) => ProviderLogo
     readonly idSuffix: string
     readonly onTest: (key: string, endpoint?: string) => Promise<KeyValidationResult>
@@ -109,13 +92,11 @@ const PROVIDER_DEFINITIONS: readonly LLMProviderDefinition[] = [
         vendor: "Google",
     },
     {
-        endpointHelperText:
-            "Base URL for an LLM router that uses the OpenAI API format, such as LiteLLM or OpenRouter. " +
-            "It can't be used with an OpenAI key.",
         getLogo: () => AltRouteIcon,
         idSuffix: "llm-router",
         onTest: isOpenAIKeyValid,
         placeholder: "sk-...",
+        endpointTooltip: "Base URL of the LLM router, ending in the API version, like /v1.",
         tooltip: "API key for an LLM router that uses the OpenAI API format, such as LiteLLM, OpenRouter, or Otari.",
         vendor: "LLM Router",
     },
@@ -124,8 +105,8 @@ const PROVIDER_DEFINITIONS: readonly LLMProviderDefinition[] = [
 export interface ByokProviderItem {
     /** Checkmark fade controller for save indicator. */
     readonly checkmark: CheckmarkFade
-    /** Help text shown under the endpoint URL. */
-    readonly endpointHelperText?: string
+    /** Text shown when hovering the endpoint URL's info icon. */
+    readonly endpointTooltip?: string
     /** Whether the provider has an endpoint URL, saved with its key. */
     readonly hasEndpoint: boolean
     /** Unique DOM ID suffix for the provider. */
@@ -156,8 +137,6 @@ export interface UseByokKeyManagerReturn {
     readonly apiEndpoints: ApiEndpointsMap
     /** Persisted API keys from settings store. */
     readonly apiKeys: ApiKeysMap | undefined
-    /** Returns the other provider whose saved or typed key can't be saved alongside `vendor`'s key, if any. */
-    readonly getKeyConflict: (vendor: LLMProvider) => KeyConflict | undefined
     /** Handler for closing the dialog, prompting confirmation if unsaved edits exist. */
     readonly handleClose: () => void
     /** Handler for discarding unsaved changes and closing the dialog. */
@@ -236,7 +215,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
         () =>
             PROVIDER_DEFINITIONS.map((def) => ({
                 checkmark: checkmarks[def.vendor],
-                endpointHelperText: def.endpointHelperText,
+                endpointTooltip: def.endpointTooltip,
                 hasEndpoint: hasEndpoint(def.vendor),
                 idSuffix: def.idSuffix,
                 logo: def.getLogo(darkMode),
@@ -277,11 +256,6 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
                     if (!result.ok) {
                         return false
                     }
-                }
-                // Checked after the test, since another save may have finished while this key was being tested
-                const savedKeys = useSettingsStore.getState().settings.apiKeys
-                if (key && findSameFieldProvider(vendor, (other) => Boolean(getApiKey(savedKeys, other)))) {
-                    return false
                 }
                 updateSettings({
                     apiKeys: {
@@ -363,19 +337,6 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
         [activeConfigs, keyTestResults]
     )
 
-    const getKeyConflict = useCallback(
-        (vendor: LLMProvider): KeyConflict | undefined => {
-            // Only one key per llm_config field can be saved, since the network can only get one key in that field
-            const savedVendor = findSameFieldProvider(vendor, (other) => Boolean(getApiKey(apiKeys, other)))
-            if (savedVendor) {
-                return {isSaved: true, vendor: savedVendor}
-            }
-            const typedVendor = findSameFieldProvider(vendor, (other) => Boolean(draftKeys[other]))
-            return typedVendor ? {isSaved: false, vendor: typedVendor} : undefined
-        },
-        [apiKeys, draftKeys]
-    )
-
     const getUnsavedRows = useCallback(
         () =>
             activeConfigs.filter(({vendor}) => {
@@ -409,20 +370,12 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
     }, [clearDrafts, onClose])
 
     const handleClose = useCallback(() => {
-        const unsavedRows = getUnsavedRows()
-        // draftKeys starts as each row's saved key, so it has the key every row would have after saving
-        const collides = ({vendor}: ByokProviderItem) =>
-            Boolean(draftKeys[vendor]) &&
-            findSameFieldProvider(vendor, (other) => Boolean(draftKeys[other])) !== undefined
-        if (unsavedRows.length === 0) {
-            onClose?.()
-        } else if (unsavedRows.every((row) => collides(row))) {
-            // The only changes are keys that can't both be saved, like an OpenAI key and a router key, so drop them
-            handleDiscard()
-        } else {
+        if (getUnsavedRows().length > 0) {
             setShowUnsavedChangesModal(true)
+        } else {
+            onClose?.()
         }
-    }, [draftKeys, getUnsavedRows, handleDiscard, onClose])
+    }, [getUnsavedRows, onClose])
 
     const handleSave = useCallback(async () => {
         const now = Date.now()
@@ -459,7 +412,6 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
         activeConfigs,
         apiEndpoints,
         apiKeys,
-        getKeyConflict,
         handleClose,
         clearDrafts,
         handleDiscard,
