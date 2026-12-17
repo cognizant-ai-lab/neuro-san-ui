@@ -18,11 +18,11 @@ limitations under the License.
 
 import {signOut, useSession} from "next-auth/react"
 
-import {navigateToUrl} from "./BrowserNavigation"
-import {OidcProvider} from "./types"
 import {DEFAULT_USER_IMAGE, DEFAULT_USERNAME} from "../const"
 import {useEnvironmentStore} from "../state/Environment"
 import {useUserInfoStore} from "../state/UserInfo"
+import {navigateToUrl} from "./BrowserNavigation"
+import {OidcProvider} from "./types"
 
 /**
  * The Azure AD tenant ID.
@@ -119,12 +119,12 @@ export const smartSignOut = async (
         // ALB case
 
         // Use server endpoint to clear ALB cookies
-        void (await fetch("/api/logout", {
+        await fetch("/api/logout", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
             },
-        }))
+        })
 
         navigateToUrl(createAuth0LogoutUrl(oidcProvider, auth0Domain, auth0ClientId))
     }

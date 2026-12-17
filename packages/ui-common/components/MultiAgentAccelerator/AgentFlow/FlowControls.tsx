@@ -25,9 +25,9 @@ import Tooltip from "@mui/material/Tooltip"
 import {ControlButton, Controls} from "@xyflow/react"
 import {ComponentType, FC, ReactNode} from "react"
 
-import {ToolbarDivider} from "./ToolbarDivider"
 import {Layout} from "../../../state/Settings"
 import {getSheen, glassSurface, gradientBorder, SHEEN_EASE} from "../../../Theme/sheen"
+import {ToolbarDivider} from "./ToolbarDivider"
 
 export interface FlowControlsProps {
     /** Distance (px) from the bottom of the canvas */

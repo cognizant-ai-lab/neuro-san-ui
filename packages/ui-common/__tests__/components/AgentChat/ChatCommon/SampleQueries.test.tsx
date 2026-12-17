@@ -47,6 +47,7 @@ describe("SampleQueries", () => {
 
     it.each([false, true])("renders chips and sends the query on click (reduced motion: %s)", async (reduced) => {
         reducedMotion.value = reduced
+        const user = userEvent.setup()
         const handleSend = vi.fn()
         render(
             <SampleQueries
@@ -56,7 +57,7 @@ describe("SampleQueries", () => {
             />
         )
 
-        await userEvent.click(screen.getByText("first query"))
+        await user.click(screen.getByText("first query"))
         expect(handleSend).toHaveBeenCalledExactlyOnceWith("first query")
         expect(screen.getByText("second query")).toBeInTheDocument()
     })

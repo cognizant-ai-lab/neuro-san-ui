@@ -3,10 +3,10 @@ import {isEmpty} from "lodash-es"
 import {FC, useMemo} from "react"
 import ReactMarkdown from "react-markdown"
 
-import {ConversationTurn, MessageRole} from "./ConversationTurn"
 import {ChatMessageType} from "../../../generated/neuro-san/NeuroSanClient"
 import {toDisplayName} from "../../../utils/AgentName"
 import {AccordionLite} from "../../Common/AccordionLite"
+import {ConversationTurn, MessageRole} from "./ConversationTurn"
 
 interface ThinkingProps {
     readonly id: string

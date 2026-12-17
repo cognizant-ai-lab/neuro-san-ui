@@ -17,7 +17,6 @@ limitations under the License.
 import httpStatus from "http-status"
 import {NextApiRequest, NextApiResponse} from "next"
 
-import {EnvironmentResponse} from "./Types"
 import {
     ENABLE_AUTHENTICATION_ENV_VAR,
     ENABLE_GOOGLE_ANALYTICS_ENV_VAR,
@@ -25,6 +24,7 @@ import {
     GA_MEASUREMENT_ID_ENV_VAR,
     PUBLISH_SERVER_URL_ENV_VAR,
 } from "../../../Const"
+import {EnvironmentResponse} from "./Types"
 
 /**
  * This function is a handler for the .../environment endpoint. It retrieves environment settings from the

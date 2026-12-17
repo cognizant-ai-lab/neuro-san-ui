@@ -17,11 +17,11 @@ limitations under the License.
 import Box from "@mui/material/Box"
 import {FC} from "react"
 
-import {ApiEndpointsMap, ApiKeysMap, ByokProviderItem, PersistKey, UseByokKeyManagerReturn} from "./useByokKeyManager"
 import {KeyValidationFailure} from "../../../controller/llm/Providers"
 import {getApiKey, LLMProvider} from "../../../state/Settings"
 import {ApiKeyErrorBanner, ApiKeyFailure} from "../ApiKeyErrorBanner"
 import {ApiKeyInput} from "../ApiKeyInput"
+import {ApiEndpointsMap, ApiKeysMap, ByokProviderItem, PersistKey, UseByokKeyManagerReturn} from "./useByokKeyManager"
 
 export interface ByokInputsProps {
     /** Persisted endpoint URLs to display in inputs. */

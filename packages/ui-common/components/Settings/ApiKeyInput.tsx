@@ -12,13 +12,13 @@ import Tooltip from "@mui/material/Tooltip"
 import Typography from "@mui/material/Typography"
 import {ComponentType, FC, ChangeEvent as ReactChangeEvent, ReactNode, useEffect, useRef, useState} from "react"
 
-import {FadingCheckmark, useCheckmarkFade} from "./FadingCheckmark"
-import InfoTip from "./InfoTip"
 import {isKeyValidationFailure, KeyValidationFailure, KeyValidationResult} from "../../controller/llm/Providers"
 import {LLMProvider} from "../../state/Settings"
 import {SHEEN_RADIUS} from "../../Theme/sheen"
 import {ConfirmationModal} from "../Common/ConfirmationModal"
 import {StatusLight} from "../Common/StatusLight"
+import {FadingCheckmark, useCheckmarkFade} from "./FadingCheckmark"
+import InfoTip from "./InfoTip"
 
 /** A logo image URL, or an icon component. */
 export type ProviderLogo = string | ComponentType<SvgIconProps>
@@ -100,7 +100,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
     vendor,
 }) => {
     // Edits and unmounts invalidate a pending test, even if the same key is entered again.
-    const ignoreTestResult = useRef(false)
+    const ignoreTestResultRef = useRef(false)
     const [inputValue, setInputValue] = useState<string>(persistedValue ?? "")
     const [endpointValue, setEndpointValue] = useState<string>(persistedEndpoint ?? "")
     const [keyValidated, setKeyValidated] = useState<null | boolean>(null)
@@ -123,7 +123,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
 
     const handleValueChange = (e: ReactChangeEvent<HTMLInputElement>) => {
         const newValue = e.target.value
-        ignoreTestResult.current = true
+        ignoreTestResultRef.current = true
         setKeyValidated(null)
         onResultChange?.(vendor, null)
         setInputValue(newValue)
@@ -134,7 +134,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
         if (newValue === endpointValue) {
             return
         }
-        ignoreTestResult.current = true
+        ignoreTestResultRef.current = true
         setKeyValidated(null)
         onResultChange?.(vendor, null)
         setEndpointValue(newValue)
@@ -145,10 +145,10 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
         setIsValidating(true)
         setKeyValidated(null)
         onResultChange?.(vendor, null)
-        ignoreTestResult.current = false
+        ignoreTestResultRef.current = false
         try {
             const result = await onTest(inputValue, endpointValue)
-            if (ignoreTestResult.current) {
+            if (ignoreTestResultRef.current) {
                 return
             }
             setKeyValidated(result.ok)
@@ -176,12 +176,12 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
             onEndpointChange?.(vendor, persistedEndpoint)
         }
         return () => {
-            ignoreTestResult.current = true
+            ignoreTestResultRef.current = true
         }
     }, [hasEndpoint, persistedEndpoint, persistedValue, vendor, onEndpointChange, onResultChange, onValueChange])
 
     const handleClearInput = () => {
-        ignoreTestResult.current = true
+        ignoreTestResultRef.current = true
         setInputValue("")
         setKeyValidated(null)
         onResultChange?.(vendor, null)

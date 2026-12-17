@@ -4,10 +4,10 @@
 
 import {NextApiRequest, NextApiResponse} from "next"
 
-import {SUGGEST_BRANDING_COLORS_PROMPT} from "./prompts"
 import {BrandingSuggestions} from "../../../../../packages/ui-common/controller/Types/Branding"
 import {handleLLMRequest} from "../Common/LlmHandler"
 import {ErrorResponse} from "../Common/Types"
+import {SUGGEST_BRANDING_COLORS_PROMPT} from "./prompts"
 
 const handler = async (req: NextApiRequest, res: NextApiResponse<BrandingSuggestions | ErrorResponse>) => {
     return handleLLMRequest<BrandingSuggestions | ErrorResponse>(req, res, {

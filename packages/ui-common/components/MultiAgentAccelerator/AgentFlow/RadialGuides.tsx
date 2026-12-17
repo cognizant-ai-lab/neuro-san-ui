@@ -18,8 +18,8 @@ import {useTheme} from "@mui/material/styles"
 import {useStore} from "@xyflow/react"
 import {FC} from "react"
 
-import {getRingRadius, RADIAL_CENTER} from "./GraphLayouts"
 import {Layout} from "../../../state/Settings"
+import {getRingRadius, RADIAL_CENTER} from "./GraphLayouts"
 
 export interface RadialGuidesProps {
     readonly id: string

@@ -106,7 +106,7 @@ export const PlasmaEdge: FC<EdgeProps & PlasmaEdgeProps> = ({
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const pathRef = useRef<SVGPathElement>(null)
     const animationRef = useRef<number>(null)
-    const particles = useRef<ReturnType<typeof createFunnelParticleOnPath>[]>([])
+    const particlesRef = useRef<ReturnType<typeof createFunnelParticleOnPath>[]>([])
     const plasmaColor = useSettingsStore((state) => state.settings.appearance.plasmaColor)
 
     const [edgePath] = getBezierPath({
@@ -144,20 +144,20 @@ export const PlasmaEdge: FC<EdgeProps & PlasmaEdgeProps> = ({
             ctx.clearRect(0, 0, width, height)
 
             for (let i = 0; i < particlesPerFrame; i += 1) {
-                if (particles.current.length < maxParticles) {
+                if (particlesRef.current.length < maxParticles) {
                     const t = Math.random()
                     if (Math.random() < 1 - t) {
-                        particles.current.push(createFunnelParticleOnPath(pathEl, canvasOffset, t, plasmaColor))
+                        particlesRef.current.push(createFunnelParticleOnPath(pathEl, canvasOffset, t, plasmaColor))
                     }
                 }
             }
 
-            particles.current.forEach((p) => {
+            particlesRef.current.forEach((p) => {
                 p.update()
                 p.draw(ctx)
             })
 
-            particles.current = particles.current.filter((p) => p.isAlive())
+            particlesRef.current = particlesRef.current.filter((p) => p.isAlive())
 
             animationRef.current = requestAnimationFrame(animate)
         }
@@ -168,7 +168,7 @@ export const PlasmaEdge: FC<EdgeProps & PlasmaEdgeProps> = ({
                 cancelAnimationFrame(animationRef.current)
                 animationRef.current = undefined
             }
-            particles.current = []
+            particlesRef.current = []
         }
     }, [edgePath, width, height, plasmaColor, x, y, particlesPerFrame, maxParticles])
 

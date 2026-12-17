@@ -201,9 +201,9 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
     const updateSettings = useSettingsStore((state) => state.updateSettings)
 
     const [keyTestResults, setKeyTestResults] = useState<Partial<Record<LLMProvider, ApiKeyFailure | null>>>({})
-    const currentDrafts = useRef<Record<string, string>>({})
-    const currentEndpointDrafts = useRef<Record<string, string>>({})
-    const savingKeys = useRef(
+    const currentDraftsRef = useRef<Record<string, string>>({})
+    const currentEndpointDraftsRef = useRef<Record<string, string>>({})
+    const savingKeysRef = useRef(
         new Map<LLMProvider, {endpoint: string; id: symbol; key: string; result: Promise<boolean>}>()
     )
     const [draftKeys, setDraftKeys] = useState<Record<string, string>>({})
@@ -213,9 +213,9 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
     useEffect(
         () => () => {
             // Invalidate pending validation so it cannot save a key after this dialog unmounts.
-            savingKeys.current.clear()
-            currentDrafts.current = {}
-            currentEndpointDrafts.current = {}
+            savingKeysRef.current.clear()
+            currentDraftsRef.current = {}
+            currentEndpointDraftsRef.current = {}
         },
         []
     )
@@ -261,13 +261,13 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
             }
             const id = Symbol("BYOK save")
             const isCurrentDraft = () =>
-                currentDrafts.current[vendor] === key &&
-                (!hasEndpoint(vendor) || currentEndpointDrafts.current[vendor] === endpoint)
+                currentDraftsRef.current[vendor] === key &&
+                (!hasEndpoint(vendor) || currentEndpointDraftsRef.current[vendor] === endpoint)
             const save = async (): Promise<boolean> => {
                 if (key && !allowUnverified) {
                     const result = await PROVIDER_DEFINITIONS.find((def) => def.vendor === vendor).onTest(key, endpoint)
                     // An edit or discard while testing invalidates this save.
-                    if (savingKeys.current.get(vendor)?.id !== id || !isCurrentDraft()) {
+                    if (savingKeysRef.current.get(vendor)?.id !== id || !isCurrentDraft()) {
                         return false
                     }
                     setKeyTestResults((prev) => ({
@@ -293,10 +293,10 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
                     // Forgetting a key keeps its endpoint URL, like other settings
                     ...(key && hasEndpoint(vendor) ? {apiEndpoints: {[vendor]: endpoint}} : {}),
                 })
-                const {[vendor]: _savedDraft, ...remainingDrafts} = currentDrafts.current
-                currentDrafts.current = remainingDrafts
-                const {[vendor]: _savedEndpoint, ...remainingEndpointDrafts} = currentEndpointDrafts.current
-                currentEndpointDrafts.current = remainingEndpointDrafts
+                const {[vendor]: _savedDraft, ...remainingDrafts} = currentDraftsRef.current
+                currentDraftsRef.current = remainingDrafts
+                const {[vendor]: _savedEndpoint, ...remainingEndpointDrafts} = currentEndpointDraftsRef.current
+                currentEndpointDraftsRef.current = remainingEndpointDrafts
                 checkmark.trigger()
                 setDraftKeys((prev) => {
                     const {[vendor]: _, ...rest} = prev
@@ -310,11 +310,11 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
             }
 
             if (!key) {
-                savingKeys.current.delete(vendor)
+                savingKeysRef.current.delete(vendor)
                 return save()
             }
 
-            const existing = savingKeys.current.get(vendor)
+            const existing = savingKeysRef.current.get(vendor)
             if (existing?.key === key && existing.endpoint === endpoint) {
                 return existing.result
             }
@@ -325,12 +325,12 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
             }
 
             const pending = {endpoint, id, key, result: Promise.resolve().then(save)}
-            savingKeys.current.set(vendor, pending)
+            savingKeysRef.current.set(vendor, pending)
             try {
                 return await pending.result
             } finally {
-                if (savingKeys.current.get(vendor) === pending) {
-                    savingKeys.current.delete(vendor)
+                if (savingKeysRef.current.get(vendor) === pending) {
+                    savingKeysRef.current.delete(vendor)
                 }
             }
         },
@@ -338,12 +338,12 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
     )
 
     const handleValueChange = useCallback((vendor: LLMProvider, value: string) => {
-        currentDrafts.current[vendor] = value
+        currentDraftsRef.current[vendor] = value
         setDraftKeys((prev) => ({...prev, [vendor]: value}))
     }, [])
 
     const handleEndpointChange = useCallback((vendor: LLMProvider, value: string) => {
-        currentEndpointDrafts.current[vendor] = value
+        currentEndpointDraftsRef.current[vendor] = value
         setDraftEndpoints((prev) => ({...prev, [vendor]: value}))
     }, [])
 
@@ -394,10 +394,10 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
     )
 
     const clearDrafts = useCallback(() => {
-        savingKeys.current.clear()
+        savingKeysRef.current.clear()
         setKeyTestResults({})
-        currentDrafts.current = {}
-        currentEndpointDrafts.current = {}
+        currentDraftsRef.current = {}
+        currentEndpointDraftsRef.current = {}
         setDraftKeys({})
         setDraftEndpoints({})
         setShowUnsavedChangesModal(false)
@@ -443,10 +443,10 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
             saved.every(Boolean) &&
             activeConfigs.every(
                 ({vendor}) =>
-                    isSaved(currentDrafts.current[vendor], getApiKey(settings.apiKeys, vendor) ?? "") &&
+                    isSaved(currentDraftsRef.current[vendor], getApiKey(settings.apiKeys, vendor) ?? "") &&
                     (!hasEndpoint(vendor) ||
                         !getApiKey(settings.apiKeys, vendor) ||
-                        isSaved(currentEndpointDrafts.current[vendor], settings.apiEndpoints[vendor]))
+                        isSaved(currentEndpointDraftsRef.current[vendor], settings.apiEndpoints[vendor]))
             )
         ) {
             setDraftKeys({})
