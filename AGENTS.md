@@ -12,6 +12,8 @@
 
 - The browser talks directly to the Neuro SAN server. Anything that needs a server-side secret goes through a Next.js
   API route in `apps/main/pages/api/`.
+- Icon and branding suggestions run in the browser (`controller/agent/NeuroSanBrowser/`) with the user's saved OpenAI
+  API key. Without a key there are no new suggestions.
 - API keys (BYOK) stay in `sessionStorage` only, never `localStorage`.
 - Bump `SETTINGS_STORAGE_VERSION` for one-off upgrades of persisted settings.
 - `ChatCommon` is used by more than the main screen's chat panel, so check its other callers when you change it.
