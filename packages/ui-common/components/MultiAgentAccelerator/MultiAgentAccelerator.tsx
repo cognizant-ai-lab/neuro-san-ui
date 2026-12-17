@@ -30,33 +30,6 @@ import {FC, JSX as ReactJSX, useCallback, useEffect, useLayoutEffect, useMemo, u
 import {useJoyride} from "react-joyride"
 import {Group, Panel, PanelSize, usePanelRef} from "react-resizable-panels"
 
-import {AgentConversation, extractConversations} from "./AgentConversations"
-import {getUpdatedAgentCounts} from "./AgentCounts"
-import {AgentFlow, CanvasSafeArea} from "./AgentFlow/AgentFlow"
-import {extractAgentNetworkDesignerProgress} from "./AgentNetworkDesigner"
-import {
-    AGENT_NETWORK_DEFINITION_KEY,
-    AGENT_NETWORK_DESIGNER_ID,
-    AGENT_NETWORK_HOCON,
-    AGENT_NETWORK_NAME_KEY,
-    AgentNetworkDefinitionEntry,
-    EXPIRED_NETWORKS_CHECK_INTERVAL_MS,
-    GRACE_PERIOD_MS,
-    NEURO_SAN_CALLOUT_DELAY_MS,
-    SHOW_TOUR_DELAY_MS,
-    TRIGGER_APP_TOUR_EVENT_NAME,
-} from "./const"
-import {NeuroSanStudioCallout} from "./NeuroSanStudioCallout"
-import {PanelSeparator, SEPARATOR_HIT_WIDTH} from "./PanelSeparator"
-import {Sidebar} from "./Sidebar/Sidebar"
-import {
-    extractTemporaryNetworksFromMessage,
-    isTemporaryNetwork,
-    notifySaveError,
-    streamNetworkDesignerUpsert,
-} from "./TemporaryNetworks"
-import {MAIN_TOUR_STEPS} from "./Tour/MainTourSteps"
-import {FloatingPanel} from "./Workspace/FloatingPanel"
 import {getAgentFunction, getAgentNetworks, getConnectivity} from "../../controller/agent/Agent"
 import {getAgentIconSuggestions, getNetworkIconSuggestions} from "../../controller/agent/IconSuggestions"
 import {AgentIconSuggestions} from "../../controller/Types/AgentIconSuggestions"
@@ -99,6 +72,33 @@ import {ConfirmationModal, StyledButton} from "../Common/ConfirmationModal"
 import {MUIAlert} from "../Common/MUIAlert"
 import {MUIDialog} from "../Common/MUIDialog"
 import {closeNotification, NotificationType, sendNotification} from "../Common/notification"
+import {AgentConversation, extractConversations} from "./AgentConversations"
+import {getUpdatedAgentCounts} from "./AgentCounts"
+import {AgentFlow, CanvasSafeArea} from "./AgentFlow/AgentFlow"
+import {extractAgentNetworkDesignerProgress} from "./AgentNetworkDesigner"
+import {
+    AGENT_NETWORK_DEFINITION_KEY,
+    AGENT_NETWORK_DESIGNER_ID,
+    AGENT_NETWORK_HOCON,
+    AGENT_NETWORK_NAME_KEY,
+    AgentNetworkDefinitionEntry,
+    EXPIRED_NETWORKS_CHECK_INTERVAL_MS,
+    GRACE_PERIOD_MS,
+    NEURO_SAN_CALLOUT_DELAY_MS,
+    SHOW_TOUR_DELAY_MS,
+    TRIGGER_APP_TOUR_EVENT_NAME,
+} from "./const"
+import {NeuroSanStudioCallout} from "./NeuroSanStudioCallout"
+import {PanelSeparator, SEPARATOR_HIT_WIDTH} from "./PanelSeparator"
+import {Sidebar} from "./Sidebar/Sidebar"
+import {
+    extractTemporaryNetworksFromMessage,
+    isTemporaryNetwork,
+    notifySaveError,
+    streamNetworkDesignerUpsert,
+} from "./TemporaryNetworks"
+import {MAIN_TOUR_STEPS} from "./Tour/MainTourSteps"
+import {FloatingPanel} from "./Workspace/FloatingPanel"
 
 export interface MultiAgentAcceleratorProps {
     readonly username: string
@@ -173,16 +173,13 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
 
     const [isEditingNetwork, setIsEditingNetwork] = useState(false)
 
-    // Indicates whether a response is currently streaming from the server
-    const [isStreaming, setIsStreaming] = useState(false)
-
     const [networks, setNetworks] = useState<readonly AgentInfo[]>([])
 
     // List of known temporary networks (agent reservations) received from the backend
     const temporaryNetworks = useTempNetworksStore((state) => state.tempNetworks)
 
     // Track newly added temp networks so we can highlight them
-    const [newlyAddedTemporaryNetworks, setNewlyAddedTemporaryNetworks] = useState<Set<string>>(new Set())
+    const [newlyAddedTemporaryNetworks, setNewlyAddedTemporaryNetworks] = useState<Set<string>>(() => new Set())
 
     const [networkIconSuggestions, setNetworkIconSuggestions] = useState<NetworkIconSuggestions>({})
 
@@ -205,7 +202,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     )
 
     // LLM providers for which BYOK keys are supported by the current network
-    const [supportedByokProviders, setSupportedByokProviders] = useState<ReadonlySet<LLMProvider>>(new Set())
+    const [supportedByokProviders, setSupportedByokProviders] = useState<ReadonlySet<LLMProvider>>(() => new Set())
 
     // The sly_data_schema advertised by the current network, if any. Drives schema hints in the sly_data dialog.
     const [slyDataSchema, setSlyDataSchema] = useState<Record<string, unknown> | undefined>(undefined)
@@ -213,7 +210,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     const neuroSanURL = useSettingsStore((state) => state.settings.externalServices.neuroSanUrl) ?? defaultNeuroSanUrl
 
     // Tracks how many times each agent has been involved in the conversation
-    const [agentCounts, setAgentCounts] = useState<Map<string, number>>(new Map())
+    const [agentCounts, setAgentCounts] = useState<Map<string, number>>(() => new Map())
 
     // Common function to change the selected network and reset related state
     const changeSelectedNetwork = useCallback((next: string | null) => {
@@ -494,11 +491,10 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     // Handle external stop button click - stops streaming and exits zen mode
     const handleExternalStop = useCallback(() => {
         chatRef.current?.handleStop()
-        setIsStreaming(false)
     }, [])
 
     useEffect(() => {
-        ;(async () => {
+        void (async () => {
             try {
                 const networksTmp: readonly AgentInfo[] = await getAgentNetworks(neuroSanURL)
                 setNetworks(networksTmp)
@@ -546,7 +542,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     }, [neuroSanURL, selectedNetwork, username])
 
     useEffect(() => {
-        ;(async () => {
+        void (async () => {
             if (networks?.length > 0) {
                 try {
                     const suggestions = await getNetworkIconSuggestions(networks)
@@ -560,7 +556,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     }, [networks])
 
     useEffect(() => {
-        ;(async () => {
+        void (async () => {
             if (selectedNetwork) {
                 try {
                     const connectivity: ConnectivityResponse = await getConnectivity(
@@ -596,7 +592,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     }, [networkDisplayName, neuroSanURL, selectedNetwork, username])
 
     useEffect(() => {
-        ;(async () => {
+        void (async () => {
             if (agentsInNetwork.length > 0) {
                 try {
                     const connectivity: ConnectivityResponse = {connectivity_info: agentsInNetwork}
@@ -624,13 +620,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         window.addEventListener("keydown", onKeyDown)
         return () => window.removeEventListener("keydown", onKeyDown)
     }, [isAwaitingLlm, handleExternalStop])
-
-    // Effect to exit zen mode when streaming ends
-    useEffect(() => {
-        if (!isAwaitingLlm) {
-            setIsStreaming(false)
-        }
-    }, [isAwaitingLlm])
 
     // Reaper: remove temporary networks that have been expired for more than GRACE_PERIOD_MS
     useEffect(() => {
@@ -800,9 +789,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         // Reset Agent Network Designer preview
         setAgentsInNetworkDesigner([])
 
-        // Mark that streaming has started
-        setIsStreaming(true)
-
         // Collapse outer panels for Zen mode
         if (enableZenMode) {
             startPanelTransition()
@@ -818,7 +804,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         conversationsRef.current = null
         setCurrentConversations(null)
         setAgentsInNetworkDesigner([])
-        setIsStreaming(false)
 
         // Un-collapse outer panels for Zen mode
         if (enableZenMode) {
@@ -985,7 +970,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
                         currentUser={username}
                         isAwaitingLlm={isAwaitingLlm}
                         isEditingNetwork={isEditingNetwork}
-                        isStreaming={isStreaming}
                         isTemporaryNetwork={isSelectedNetworkTemporary}
                         networkDisplayName={networkDisplayName || ""}
                         networkId={isSelectedNetworkTemporary ? selectedNetwork : ""}
@@ -1265,7 +1249,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
      * Only displayed when Agent Network Designer is active.
      */
     const getProgressPopper = () =>
-        isStreaming &&
+        isAwaitingLlm &&
         isNetworkDesignerMode && (
             <Box
                 id="multi-agent-accelerator-network-preview"
@@ -1314,7 +1298,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
                                 agentsInNetwork={agentsInNetworkDesigner}
                                 isAgentNetworkDesignerMode={true}
                                 isAwaitingLlm={false}
-                                isStreaming={false}
                             />
                         ) : (
                             <Typography

@@ -4,10 +4,10 @@
 
 import {NextApiRequest, NextApiResponse} from "next"
 
-import {SUGGEST_AGENT_ICONS_PROMPT} from "./prompts"
 import {AgentIconSuggestions} from "../../../../../packages/ui-common/controller/Types/AgentIconSuggestions"
 import {handleLLMRequest} from "../Common/LlmHandler"
 import {ErrorResponse} from "../Common/Types"
+import {SUGGEST_AGENT_ICONS_PROMPT} from "./prompts"
 
 const handler = async (req: NextApiRequest, res: NextApiResponse<AgentIconSuggestions | ErrorResponse>) =>
     handleLLMRequest<AgentIconSuggestions | ErrorResponse>(req, res, {

@@ -21,8 +21,8 @@ import Tooltip from "@mui/material/Tooltip"
 import Typography from "@mui/material/Typography"
 import {FC, useState} from "react"
 
-import {PublishTarget} from "./Publish"
 import {ConfirmationModal} from "../../Common/ConfirmationModal"
+import {PublishTarget} from "./Publish"
 
 export const PUBLIC_ACCESS_WARNING = "Anyone with the link can see and use it. There's no sign-in or access control."
 export const REFRESH_THEME_LABEL = "Recreate theme"

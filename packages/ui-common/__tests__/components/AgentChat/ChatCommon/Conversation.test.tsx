@@ -64,14 +64,14 @@ describe("Conversation", () => {
     })
 
     it.each([
-        {isStreaming: true, expected: true},
-        {isStreaming: false, expected: false},
-    ])("Marks the last response block as streaming: $isStreaming", async ({isStreaming, expected}) => {
+        {isAwaitingLlm: true, expected: true},
+        {isAwaitingLlm: false, expected: false},
+    ])("Marks the last response block as streaming: $isAwaitingLlm", async ({isAwaitingLlm, expected}) => {
         render(
             <Conversation
                 id="test"
                 includeAgentMessages={true}
-                isStreaming={isStreaming}
+                isAwaitingLlm={isAwaitingLlm}
                 shouldWrapOutput={false}
                 turns={TURNS}
             />
@@ -90,7 +90,7 @@ describe("Conversation", () => {
             <Conversation
                 id="test"
                 includeAgentMessages={true}
-                isStreaming={true}
+                isAwaitingLlm={true}
                 shouldWrapOutput={false}
                 turns={[...TURNS, {id: "3", role: MessageRole.User, text: "Follow-up"}]}
             />

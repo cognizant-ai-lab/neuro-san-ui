@@ -19,8 +19,8 @@ import MicOffIcon from "@mui/icons-material/MicOff"
 import Tooltip from "@mui/material/Tooltip"
 import {Dispatch, FC, RefObject, SetStateAction} from "react"
 
-import {checkSpeechSupport, SpeechRecognitionState, toggleListening} from "./VoiceChat"
 import {LlmChatButton} from "../Common/LlmChatButton"
+import {checkSpeechSupport, SpeechRecognitionState, toggleListening} from "./VoiceChat"
 
 //#region: Types
 export interface MicrophoneButtonProps {

@@ -14,7 +14,6 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-import {createNeuroSanBrowserSession} from "./Session"
 import {
     // eslint-disable-next-line camelcase
     ChatFilterChat_filter_type,
@@ -22,6 +21,7 @@ import {
     ChatRequest,
     ChatResponse,
 } from "../../../generated/neuro-san/NeuroSanClient"
+import {createNeuroSanBrowserSession} from "./Session"
 
 // The agent network's LLM settings: either a single LLM config or a list of fallback LLM configs
 interface NetworkLlmConfig {

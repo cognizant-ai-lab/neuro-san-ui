@@ -92,7 +92,7 @@ const NavbarLogo = styled("h1")({
 const NavbarMiddleSection = styled("div")({
     display: "grid",
     gridTemplateColumns: "1fr 1fr 1fr",
-    gridGap: "27.32%",
+    gap: "27.32%",
     width: "28.59%",
 })
 

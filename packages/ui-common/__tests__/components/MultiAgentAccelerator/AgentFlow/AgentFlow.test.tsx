@@ -169,7 +169,6 @@ describe("AgentFlow", () => {
         id: "test-flow-id",
         currentConversations: currentConversations2,
         isAwaitingLlm: false,
-        isStreaming: false,
         onSaveAgent: vi.fn(),
     }
 
@@ -231,9 +230,11 @@ describe("AgentFlow", () => {
      * the node's onClick needs. This is rooted in an upstream @testing-library/user-event bug, so switch
      * back to userEvent once it's fixed. See https://github.com/xyflow/xyflow/issues/2461#issuecomment-3402243495
      */
+    // eslint-disable-next-line testing-library/prefer-user-event -- userEvent breaks @xyflow/react in jsdom, see above
     const clickFlowNode = (node: Element | null) => fireEvent.click(node)
 
     // Presses a key on a React Flow node. Uses fireEvent for the same jsdom/xyflow reason as clickFlowNode above.
+    // eslint-disable-next-line testing-library/prefer-user-event -- userEvent breaks @xyflow/react in jsdom, see above
     const pressKeyOnFlowNode = (element: Element | null, key: string) => fireEvent.keyDown(element, {key})
 
     const verifyAgentNodes = (container: HTMLElement) => {
@@ -349,7 +350,7 @@ describe("AgentFlow", () => {
             expect(depthDivElements.length).toBe(expectedNetworkDepth)
         })
 
-        // eslint-disable-next-line max-len -- conflicts with prettier
+        // eslint-disable-next-line @stylistic/max-len -- conflicts with prettier
         it("Should allow switching to heatmap display and not show radial guides with linear display mode", async () => {
             const {container} = renderAgentFlowComponent()
 
@@ -377,14 +378,6 @@ describe("AgentFlow", () => {
             // Radial guides should still not be present in linear layout
             const radialGuidesAfterClick = container.querySelector("#test-flow-id-radial-guides")
             expect(radialGuidesAfterClick).not.toBeInTheDocument()
-        })
-
-        it("Should handle isStreaming false", () => {
-            const {container} = renderAgentFlowComponent({isStreaming: false})
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
         })
 
         it("Should render legend and controls when not awaiting LLM", () => {
@@ -474,7 +467,6 @@ describe("AgentFlow", () => {
                             },
                         ]}
                         isAwaitingLlm={false}
-                        isStreaming={false}
                     />
                 </ReactFlowProvider>
             )
@@ -629,14 +621,6 @@ describe("AgentFlow", () => {
             expect(container.querySelector("#radial-layout-button")).not.toBeInTheDocument()
         })
 
-        it("Should render with isStreaming prop", () => {
-            const {container} = renderAgentFlowComponent({isStreaming: true})
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
         it("Should render plasma edges between agents in conversation when isAwaitingLlm is true", () => {
             // agent1 and agent2 are connected in NETWORK (agent1 -> agent2)
             // Placing both in the same conversation with a valid type triggers plasma edges
@@ -690,14 +674,14 @@ describe("AgentFlow", () => {
                 },
             ]
 
-            renderAgentFlowComponent({currentConversations: conversations, isStreaming: true})
+            renderAgentFlowComponent({currentConversations: conversations, isAwaitingLlm: true})
 
             screen.getByTestId(MOCK_THOUGHT_BUBBLES_TEST_ID)
             expect(ThoughtBubbles).toHaveBeenLastCalledWith(
                 {
                     agentsInNetwork: NETWORK,
                     conversations,
-                    isStreaming: true,
+                    isAwaitingLlm: true,
                     rightInset: 0,
                     topInset: 0,
                 },
@@ -1032,13 +1016,18 @@ describe("AgentFlow", () => {
             )
         })
 
-        it("leaves an empty radial canvas alone", async () => {
+        it("leaves an empty radial canvas alone", () => {
             canvas.nodes = []
+            // Run the framing pass as soon as it is scheduled, so the test sees it every time
+            const requestAnimationFrameSpy = vi
+                .spyOn(window, "requestAnimationFrame")
+                .mockImplementation((callback) => {
+                    callback(0)
+                    return 1
+                })
             renderAgentFlowComponent()
 
-            // Proves the flow has rendered and had a chance to frame
-            await screen.findByRole("button", {name: "Fit View"})
-
+            expect(requestAnimationFrameSpy).toHaveBeenCalled()
             expect(mockSetViewport).not.toHaveBeenCalled()
         })
 

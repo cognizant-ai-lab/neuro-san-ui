@@ -6,9 +6,9 @@ import {BaseMessage, mapChatMessagesToStoredMessages, mapStoredMessagesToChatMes
 import {create} from "zustand"
 import {persist, PersistStorage, StorageValue} from "zustand/middleware"
 
-import {indexedDBStorage} from "./IndexedDBStorage"
 import {ChatContext} from "../generated/neuro-san/NeuroSanClient"
 import {SlyData} from "../utils/SlyData"
+import {indexedDBStorage} from "./IndexedDBStorage"
 
 // Maximum number of messages to keep in the chat history for each agent. Once we reach this limit, we will start
 // dropping old messages.

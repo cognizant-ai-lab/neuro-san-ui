@@ -33,15 +33,6 @@ import {
 } from "@xyflow/react"
 import {FC, KeyboardEventHandler, useCallback, useEffect, useMemo, useRef, useState} from "react"
 
-import {AgentConversation} from "../AgentConversations"
-import {AgentNode, AgentNodeProps} from "./AgentNode"
-import {AgentNetworkDefinitionEntry} from "../const"
-import {FlowControls} from "./FlowControls"
-import {getLevelCount, getRadialBounds, layoutLinear, layoutRadial, LayoutResult} from "./GraphLayouts"
-import {Legend} from "./Legend"
-import {NetworkHud, NetworkHudStatus} from "./NetworkHud"
-import {PlasmaEdge} from "./PlasmaEdge"
-import {RadialGuides} from "./RadialGuides"
 import {AgentIconSuggestions} from "../../../controller/Types/AgentIconSuggestions"
 import {ConnectivityInfo} from "../../../generated/neuro-san/NeuroSanClient"
 import {useEnvironmentStore} from "../../../state/Environment"
@@ -50,10 +41,19 @@ import {usePalette, useSettingsStore} from "../../../state/Settings"
 import {useTempNetworksStore} from "../../../state/TemporaryNetworks"
 import {auroraBackground, getSheen, GRAIN_TEXTURE, SHEEN_EASE, SHEEN_RADIUS_SURFACE} from "../../../Theme/sheen"
 import {getZIndex} from "../../../utils/zIndexLayers"
+import {AgentConversation} from "../AgentConversations"
+import {AgentNetworkDefinitionEntry} from "../const"
 import {AgentNodeEditor} from "../Editor/AgentNodeEditor"
 import {NetworkEditorDock} from "../Editor/NetworkEditorDock"
 import {isEditableAgent} from "../TemporaryNetworks"
 import {ThoughtBubbles} from "../ThoughtBubbles/ThoughtBubbles"
+import {AgentNode, AgentNodeProps} from "./AgentNode"
+import {FlowControls} from "./FlowControls"
+import {getLevelCount, getRadialBounds, layoutLinear, layoutRadial, LayoutResult} from "./GraphLayouts"
+import {Legend} from "./Legend"
+import {NetworkHud, NetworkHudStatus} from "./NetworkHud"
+import {PlasmaEdge} from "./PlasmaEdge"
+import {RadialGuides} from "./RadialGuides"
 
 //#region: Types
 
@@ -82,7 +82,6 @@ export interface AgentFlowProps {
     readonly isAwaitingLlm?: boolean
     readonly isAgentNetworkDesignerMode?: boolean
     readonly isEditingNetwork?: boolean
-    readonly isStreaming?: boolean
     readonly isTemporaryNetwork?: boolean
     /** The history key for the currently selected network (used to scope sly_data reads/writes per network). */
     readonly networkId?: string
@@ -159,7 +158,6 @@ export const AgentFlow: FC<AgentFlowProps> = ({
     isAgentNetworkDesignerMode,
     isAwaitingLlm,
     isEditingNetwork,
-    isStreaming,
     isTemporaryNetwork,
     networkDisplayName,
     networkId,
@@ -577,7 +575,7 @@ export const AgentFlow: FC<AgentFlowProps> = ({
                 <ThoughtBubbles
                     agentsInNetwork={agentsInNetwork}
                     conversations={currentConversations}
-                    isStreaming={isStreaming}
+                    isAwaitingLlm={isAwaitingLlm}
                     rightInset={safeRight}
                     topInset={safeTop}
                 />
