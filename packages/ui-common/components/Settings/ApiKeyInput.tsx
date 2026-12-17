@@ -46,7 +46,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
     vendor,
 }) => {
     // Edits and unmounts invalidate a pending test, even if the same key is entered again.
-    const ignoreTestResult = useRef(false)
+    const ignoreTestResultRef = useRef(false)
     const [inputValue, setInputValue] = useState<string>(persistedValue ?? "")
     const [keyValidated, setKeyValidated] = useState<null | boolean>(null)
     const [isValidating, setIsValidating] = useState<boolean>(false)
@@ -55,7 +55,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
 
     const handleValueChange = (e: ReactChangeEvent<HTMLInputElement>) => {
         const newValue = e.target.value
-        ignoreTestResult.current = true
+        ignoreTestResultRef.current = true
         setKeyValidated(null)
         onResultChange?.(vendor, null)
         setInputValue(newValue)
@@ -66,10 +66,10 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
         setIsValidating(true)
         setKeyValidated(null)
         onResultChange?.(vendor, null)
-        ignoreTestResult.current = false
+        ignoreTestResultRef.current = false
         try {
             const result = await onTest(inputValue)
-            if (ignoreTestResult.current) {
+            if (ignoreTestResultRef.current) {
                 return
             }
             setKeyValidated(result.ok)
@@ -88,12 +88,12 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
         onResultChange?.(vendor, null)
         onValueChange?.(vendor, persistedValue ?? "")
         return () => {
-            ignoreTestResult.current = true
+            ignoreTestResultRef.current = true
         }
     }, [persistedValue, vendor, onResultChange, onValueChange])
 
     const handleClearInput = () => {
-        ignoreTestResult.current = true
+        ignoreTestResultRef.current = true
         setInputValue("")
         setKeyValidated(null)
         onResultChange?.(vendor, null)

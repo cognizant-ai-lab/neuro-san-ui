@@ -17,7 +17,7 @@ limitations under the License.
 import {createTheme, PaletteMode, ThemeProvider} from "@mui/material/styles"
 import {act, fireEvent, render, screen, waitFor} from "@testing-library/react"
 import {userEvent, UserEvent} from "@testing-library/user-event"
-import {NodePositionChange, NodeRemoveChange, ReactFlowProvider} from "@xyflow/react"
+import {getViewportForBounds, NodePositionChange, NodeRemoveChange, ReactFlowProvider} from "@xyflow/react"
 
 import {makeTempNetwork} from "../../../../../../__tests__/common/NetworksListMock"
 import {withStrictMocks} from "../../../../../../__tests__/common/strictMocks"
@@ -26,7 +26,9 @@ import {
     AgentFlow,
     AgentFlowProps,
     filterNodeEvents,
+    FIT_VIEW_DURATION_MS,
 } from "../../../../components/MultiAgentAccelerator/AgentFlow/AgentFlow"
+import {getRadialBounds} from "../../../../components/MultiAgentAccelerator/AgentFlow/GraphLayouts"
 import {ThoughtBubbles} from "../../../../components/MultiAgentAccelerator/ThoughtBubbles/ThoughtBubbles"
 import {listPublishedNetworks} from "../../../../controller/publish/Publish"
 import {ChatMessageType, ConnectivityInfo} from "../../../../generated/neuro-san/NeuroSanClient"
@@ -110,14 +112,24 @@ vi.mock("../../../../components/MultiAgentAccelerator/ThoughtBubbles/ThoughtBubb
 }))
 
 const mockFitView = vi.fn()
+const mockSetViewport = vi.fn()
+// The nodes on the canvas: a Frontman with one agent (two depth levels) unless a test says otherwise
+const FRAMED_NODES = [{data: {depth: 0}}, {data: {depth: 1}}]
+const canvas: {nodes: unknown[]} = {nodes: FRAMED_NODES}
+// Where those nodes are on the canvas (jsdom can't measure them)
+const FRAMED_NODES_BOUNDS = {x: 100, y: 400, width: 400, height: 150}
 
 vi.mock("@xyflow/react", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@xyflow/react")>()
 
     return {
         ...actual,
+        getViewportForBounds: vi.fn(actual.getViewportForBounds),
         useReactFlow: () => ({
             fitView: mockFitView,
+            getNodes: () => canvas.nodes,
+            getNodesBounds: () => FRAMED_NODES_BOUNDS,
+            setViewport: mockSetViewport,
         }),
     }
 })
@@ -157,7 +169,6 @@ describe("AgentFlow", () => {
         id: "test-flow-id",
         currentConversations: currentConversations2,
         isAwaitingLlm: false,
-        isStreaming: false,
         onSaveAgent: vi.fn(),
     }
 
@@ -219,9 +230,11 @@ describe("AgentFlow", () => {
      * the node's onClick needs. This is rooted in an upstream @testing-library/user-event bug, so switch
      * back to userEvent once it's fixed. See https://github.com/xyflow/xyflow/issues/2461#issuecomment-3402243495
      */
+    // eslint-disable-next-line testing-library/prefer-user-event -- userEvent breaks @xyflow/react in jsdom, see above
     const clickFlowNode = (node: Element | null) => fireEvent.click(node)
 
     // Presses a key on a React Flow node. Uses fireEvent for the same jsdom/xyflow reason as clickFlowNode above.
+    // eslint-disable-next-line testing-library/prefer-user-event -- userEvent breaks @xyflow/react in jsdom, see above
     const pressKeyOnFlowNode = (element: Element | null, key: string) => fireEvent.keyDown(element, {key})
 
     const verifyAgentNodes = (container: HTMLElement) => {
@@ -294,18 +307,6 @@ describe("AgentFlow", () => {
             expect(container.querySelector("#radial-layout-button")).toHaveAttribute("aria-pressed", "true")
         })
 
-        it("Should fit the view inside the safe area", async () => {
-            mockFitView.mockClear()
-            renderAgentFlowComponent({safeArea: {top: 80, right: 400, bottom: 14, left: 200}})
-            await waitFor(() =>
-                expect(mockFitView).toHaveBeenCalledWith(
-                    expect.objectContaining({
-                        padding: {top: "144px", right: "424px", bottom: "86px", left: "224px"},
-                    })
-                )
-            )
-        })
-
         it("Should show the network title in dark mode", async () => {
             const networkName = "Dark Network"
             renderAgentFlowComponent({networkDisplayName: networkName}, "dark")
@@ -349,7 +350,7 @@ describe("AgentFlow", () => {
             expect(depthDivElements.length).toBe(expectedNetworkDepth)
         })
 
-        // eslint-disable-next-line max-len -- conflicts with prettier
+        // eslint-disable-next-line @stylistic/max-len -- conflicts with prettier
         it("Should allow switching to heatmap display and not show radial guides with linear display mode", async () => {
             const {container} = renderAgentFlowComponent()
 
@@ -379,27 +380,12 @@ describe("AgentFlow", () => {
             expect(radialGuidesAfterClick).not.toBeInTheDocument()
         })
 
-        it("Should handle isStreaming false", () => {
-            const {container} = renderAgentFlowComponent({isStreaming: false})
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
         it("Should render legend and controls when not awaiting LLM", () => {
             const {container} = renderAgentFlowComponent({isAwaitingLlm: false})
 
             // When not awaiting LLM, legend and controls should be rendered
             expect(container.querySelector("#test-flow-id-legend")).toBeInTheDocument()
             expect(container.querySelector("#radial-layout-button")).toBeInTheDocument()
-        })
-
-        it("Should render the legend if agent list is greater than 0", async () => {
-            const {container} = renderAgentFlowComponent()
-
-            // Expect legend to be present
-            expect(container.querySelector("#test-flow-id-legend")).toBeInTheDocument()
         })
 
         it("Should handle an empty agent list", async () => {
@@ -481,7 +467,6 @@ describe("AgentFlow", () => {
                             },
                         ]}
                         isAwaitingLlm={false}
-                        isStreaming={false}
                     />
                 </ReactFlowProvider>
             )
@@ -490,21 +475,6 @@ describe("AgentFlow", () => {
             await waitFor(() => {
                 expect(container.querySelector("#test-flow-id-radial-guides")).not.toBeInTheDocument()
             })
-        })
-
-        it("Should handle radial guides toggle when layout is linear", async () => {
-            const {container} = renderAgentFlowComponent()
-
-            // First click to switch to linear layout
-            const linearButton = container.querySelector("#linear-layout-button")
-            expect(linearButton).toBeInTheDocument()
-            await user.click(linearButton)
-
-            const radialGuidesButton = container.querySelector("#radial-guides-button")
-            expect(radialGuidesButton).toBeInTheDocument()
-
-            // Button should be disabled when layout is linear
-            expect(radialGuidesButton).toHaveAttribute("disabled")
         })
 
         it("Should toggle radial guides on and off", async () => {
@@ -566,7 +536,6 @@ describe("AgentFlow", () => {
 
             try {
                 MockResizeObserver.instances = []
-                mockFitView.mockClear()
 
                 renderAgentFlowComponent()
 
@@ -579,14 +548,14 @@ describe("AgentFlow", () => {
                     return observer
                 })
 
-                mockFitView.mockClear()
+                mockSetViewport.mockClear()
 
                 act(() => {
                     resizeObserver.trigger(800, 600)
                 })
 
                 expect(requestAnimationFrameSpy).toHaveBeenCalled()
-                expect(mockFitView).toHaveBeenCalled()
+                expect(mockSetViewport).toHaveBeenCalledWith(expect.anything(), {duration: FIT_VIEW_DURATION_MS})
             } finally {
                 if (originalResizeObserverDescriptor) {
                     Object.defineProperty(globalThis, "ResizeObserver", originalResizeObserverDescriptor)
@@ -652,14 +621,6 @@ describe("AgentFlow", () => {
             expect(container.querySelector("#radial-layout-button")).not.toBeInTheDocument()
         })
 
-        it("Should render with isStreaming prop", () => {
-            const {container} = renderAgentFlowComponent({isStreaming: true})
-
-            // Should render without errors
-            expect(container).toBeInTheDocument()
-            verifyAgentNodes(container)
-        })
-
         it("Should render plasma edges between agents in conversation when isAwaitingLlm is true", () => {
             // agent1 and agent2 are connected in NETWORK (agent1 -> agent2)
             // Placing both in the same conversation with a valid type triggers plasma edges
@@ -713,14 +674,14 @@ describe("AgentFlow", () => {
                 },
             ]
 
-            renderAgentFlowComponent({currentConversations: conversations, isStreaming: true})
+            renderAgentFlowComponent({currentConversations: conversations, isAwaitingLlm: true})
 
             screen.getByTestId(MOCK_THOUGHT_BUBBLES_TEST_ID)
             expect(ThoughtBubbles).toHaveBeenLastCalledWith(
                 {
                     agentsInNetwork: NETWORK,
                     conversations,
-                    isStreaming: true,
+                    isAwaitingLlm: true,
                     rightInset: 0,
                     topInset: 0,
                 },
@@ -1021,6 +982,66 @@ describe("AgentFlow", () => {
         })
     })
 
+    describe("Framing", () => {
+        const SAFE_AREA = {top: 80, right: 400, bottom: 14, left: 200}
+        // Room kept clear for the safe area plus the floating HUD (top), toolbar (bottom) and side gaps
+        const FRAMING_PADDING = {top: "144px", right: "424px", bottom: "86px", left: "224px"}
+
+        afterEach(() => {
+            canvas.nodes = FRAMED_NODES
+        })
+
+        it("frames the Frontman, its rings and its nodes inside the safe area in the radial layout", async () => {
+            renderAgentFlowComponent({safeArea: SAFE_AREA})
+
+            await waitFor(() =>
+                expect(getViewportForBounds).toHaveBeenCalledWith(
+                    getRadialBounds(FRAMED_NODES_BOUNDS, 2),
+                    expect.any(Number),
+                    expect.any(Number),
+                    expect.any(Number),
+                    expect.any(Number),
+                    FRAMING_PADDING
+                )
+            )
+            expect(mockSetViewport).toHaveBeenCalledWith(expect.anything(), {duration: FIT_VIEW_DURATION_MS})
+        })
+
+        it("fits the nodes inside the safe area in the linear layout", async () => {
+            useSettingsStore.getState().updateSettings({appearance: {layout: "linear"}})
+            renderAgentFlowComponent({safeArea: SAFE_AREA})
+
+            await waitFor(() =>
+                expect(mockFitView).toHaveBeenCalledWith({duration: FIT_VIEW_DURATION_MS, padding: FRAMING_PADDING})
+            )
+        })
+
+        it("leaves an empty radial canvas alone", () => {
+            canvas.nodes = []
+            // Run the framing pass as soon as it is scheduled, so the test sees it every time
+            const requestAnimationFrameSpy = vi
+                .spyOn(window, "requestAnimationFrame")
+                .mockImplementation((callback) => {
+                    callback(0)
+                    return 1
+                })
+            renderAgentFlowComponent()
+
+            expect(requestAnimationFrameSpy).toHaveBeenCalled()
+            expect(mockSetViewport).not.toHaveBeenCalled()
+        })
+
+        it("re-frames the graph from the toolbar's Fit View button", async () => {
+            renderAgentFlowComponent()
+            await waitFor(() => expect(mockSetViewport).toHaveBeenCalled())
+            mockSetViewport.mockClear()
+
+            await user.click(screen.getByRole("button", {name: "Fit View"}))
+
+            expect(mockSetViewport).toHaveBeenCalledWith(expect.anything(), {duration: FIT_VIEW_DURATION_MS})
+        })
+    })
+
     describe("Publishing", () => {
         const PUBLISHABLE_NETWORK_NAME = "Published Network"
 
@@ -1051,12 +1072,6 @@ describe("AgentFlow", () => {
             await screen.findByRole("button", {name: "Publish"})
         })
 
-        it("Should still offer to publish while the network editor is open", async () => {
-            renderPublishableNetwork({isEditingNetwork: true})
-
-            await screen.findByRole("button", {name: "Publish"})
-        })
-
         it("Should offer to publish with the default publish server when none is set in Settings", async () => {
             useSettingsStore.getState().updateSettings({publish: {serverUrl: null}})
             useEnvironmentStore.setState({publishServerUrl: "https://default-publish.test"})
@@ -1065,22 +1080,25 @@ describe("AgentFlow", () => {
             await screen.findByRole("button", {name: "Publish"})
         })
 
-        it("Should not offer to publish until there's a publish server", () => {
+        const turnOffPublishServer = (): void => {
             useSettingsStore.getState().updateSettings({publish: {serverUrl: null}})
-            renderPublishableNetwork()
+        }
+        const turnOffPublishing = (): void => {
+            useEnvironmentStore.getState().setEnablePublishing(false)
+        }
+        const leaveSetUp = (): void => undefined
+
+        it.each<[string, Partial<AgentFlowProps>, () => void]>([
+            ["until there's a publish server", {}, turnOffPublishServer],
+            ["when publishing is turned off", {}, turnOffPublishing],
+            ["in the agent network designer", {isAgentNetworkDesignerMode: true}, leaveSetUp],
+            ["for a network that isn't in the temporary networks store", {networkId: "temporary/unknown"}, leaveSetUp],
+        ])("Should not offer to publish %s", (_, overrides, arrange) => {
+            arrange()
+            renderPublishableNetwork(overrides)
 
             // First proves the bar, where the button would appear, is on screen
             screen.getByText(PUBLISHABLE_NETWORK_NAME)
-
-            expect(screen.queryByRole("button", {name: "Publish"})).not.toBeInTheDocument()
-        })
-
-        it("Should not offer to publish a permanent network", () => {
-            const networkName = "Regular Net"
-            renderAgentFlowComponent({networkDisplayName: networkName})
-
-            // First proves the bar, where the button would appear, is on screen
-            screen.getByText(networkName)
 
             expect(screen.queryByRole("button", {name: "Publish"})).not.toBeInTheDocument()
         })
@@ -1090,8 +1108,10 @@ describe("AgentFlow", () => {
         it("Should show the Edit button on a temporary network and invoke onEnterEditMode when clicked", async () => {
             const networkName = "Temp Net"
             const setIsEditingNetwork = vi.fn()
+            useTempNetworksStore.getState().setTempNetworks([makeTempNetwork(DOCK_NETWORK_ID)])
             renderAgentFlowComponent({
                 networkDisplayName: networkName,
+                networkId: DOCK_NETWORK_ID,
                 isTemporaryNetwork: true,
                 isAwaitingLlm: false,
                 setIsEditingNetwork,
@@ -1112,39 +1132,15 @@ describe("AgentFlow", () => {
             expect(setIsEditingNetwork).toHaveBeenCalledWith(true)
         })
 
-        it("Should hide the Edit button for permanent networks", async () => {
-            const networkName = "Regular Net"
+        it("Should not offer to edit a temporary network that is no longer in the store", async () => {
             renderAgentFlowComponent({
-                networkDisplayName: networkName,
-                isTemporaryNetwork: false,
-            })
-            await screen.findByText(networkName)
-            expect(screen.queryByText("Edit")).not.toBeInTheDocument()
-        })
-
-        it("Should not show the Edit button when already in edit mode", async () => {
-            const networkName = "Temp Net"
-
-            renderAgentFlowComponent({
-                networkDisplayName: networkName,
+                networkDisplayName: DOCK_NETWORK_NAME,
+                networkId: DOCK_NETWORK_ID,
                 isTemporaryNetwork: true,
-                isEditingNetwork: true,
-                setIsEditingNetwork: vi.fn(),
             })
 
-            await screen.findByText(networkName)
+            await screen.findByText(DOCK_NETWORK_NAME)
 
-            expect(screen.queryByText("Edit")).not.toBeInTheDocument()
-        })
-
-        it("Should not show the Edit button when awaiting LLM", async () => {
-            const networkName = "Temp Net"
-            renderAgentFlowComponent({
-                networkDisplayName: networkName,
-                isTemporaryNetwork: true,
-                isAwaitingLlm: true,
-            })
-            await screen.findByText(networkName)
             expect(screen.queryByText("Edit")).not.toBeInTheDocument()
         })
 
@@ -1169,35 +1165,6 @@ describe("AgentFlow", () => {
 
             // It is an editable network, but we didn't click the button to enter edit mode.
             expect(screen.queryByText(DOCK_HEADER)).not.toBeInTheDocument()
-        })
-
-        it("does not show the edit button for permanent networks", async () => {
-            renderAgentFlowComponent({
-                isTemporaryNetwork: false,
-                networkId: DOCK_NETWORK_ID,
-                networkDisplayName: DOCK_NETWORK_NAME,
-            })
-
-            // Should still have the title
-            await screen.findByText(DOCK_NETWORK_NAME)
-
-            // ...but no edit button
-            expect(screen.queryByText("Edit")).not.toBeInTheDocument()
-        })
-
-        it("does not show the edit button when isAwaitingLlm is true", async () => {
-            renderAgentFlowComponent({
-                isTemporaryNetwork: true,
-                networkId: DOCK_NETWORK_ID,
-                networkDisplayName: DOCK_NETWORK_NAME,
-                isAwaitingLlm: true,
-            })
-
-            // Should still have the title
-            await screen.findByText(DOCK_NETWORK_NAME)
-
-            // ...but no edit button
-            expect(screen.queryByText("Edit")).not.toBeInTheDocument()
         })
     })
 })

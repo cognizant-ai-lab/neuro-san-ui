@@ -25,6 +25,10 @@ import {Theme} from "@mui/material/styles"
 import Tooltip from "@mui/material/Tooltip"
 import {FC, ReactNode, useState} from "react"
 
+import {Published, PublishStatus, usePublishStore} from "../../../state/Publish"
+import {glassSurface, gradientBorder, SHEEN_RADIUS} from "../../../Theme/sheen"
+import {ConfirmationModal} from "../../Common/ConfirmationModal"
+import {NotificationType, sendNotification} from "../../Common/notification"
 import {
     downloadBundle,
     getPublishedDeployment,
@@ -39,10 +43,6 @@ import {
 import {PublishConfirmation} from "./PublishConfirmation"
 import {PublishPanel} from "./PublishPanel"
 import {usePublishTarget} from "./usePublishTarget"
-import {Published, PublishStatus, usePublishStore} from "../../../state/Publish"
-import {glassSurface, gradientBorder, SHEEN_RADIUS} from "../../../Theme/sheen"
-import {ConfirmationModal} from "../../Common/ConfirmationModal"
-import {NotificationType, sendNotification} from "../../Common/notification"
 
 export const SHOW_DETAILS_LABEL = "Show publish details"
 

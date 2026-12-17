@@ -205,23 +205,23 @@ describe("ThoughtBubbles", () => {
     it("Should remove bubbles after the timeout while streaming, and all bubbles when streaming ends", async () => {
         vi.useFakeTimers()
         const conversations = [makeConversation("c1", "Old message")]
-        const {rerenderBubbles} = renderBubbles({conversations, isStreaming: true})
+        const {rerenderBubbles} = renderBubbles({conversations, isAwaitingLlm: true})
 
         await advance(THOUGHT_BUBBLE_TIMEOUT_MS)
         expect(screen.queryByText("Old message")).not.toBeInTheDocument()
 
         const newConversations = [makeConversation("c2", "New message")]
-        rerenderBubbles({conversations: newConversations, isStreaming: true})
+        rerenderBubbles({conversations: newConversations, isAwaitingLlm: true})
         screen.getByText("New message")
 
-        rerenderBubbles({conversations: newConversations, isStreaming: false})
+        rerenderBubbles({conversations: newConversations, isAwaitingLlm: false})
         expect(screen.queryByText("New message")).not.toBeInTheDocument()
     })
 
     it("Should keep a hovered bubble past the timeout, and remove it after the mouse leaves", async () => {
         vi.useFakeTimers()
         const user = userEvent.setup({advanceTimers: (ms) => vi.advanceTimersByTime(ms)})
-        renderBubbles({conversations: [makeConversation("c1", "Hover test message")], isStreaming: true})
+        renderBubbles({conversations: [makeConversation("c1", "Hover test message")], isAwaitingLlm: true})
 
         await user.hover(screen.getByText("Hover test message"))
         await advance(THOUGHT_BUBBLE_TIMEOUT_MS * 2)
@@ -385,7 +385,7 @@ describe("ThoughtBubbles", () => {
             const getRect = addAgentNode(AGENT_1, makeRect(100, 200, 40, 20))
             const {container} = renderBubbles({
                 conversations: [makeConversation("c1", "Streaming message")],
-                isStreaming: true,
+                isAwaitingLlm: true,
             })
 
             getRect.mockReturnValue(makeRect(500, 600, 40, 20))
@@ -418,7 +418,7 @@ describe("ThoughtBubbles", () => {
             addAgentNode(AGENT_2)
             const {container} = renderBubbles({
                 conversations: [makeConversation("c1", "Error message")],
-                isStreaming: true,
+                isAwaitingLlm: true,
             })
             const error = new Error("simulated setAttribute failure")
             vi.spyOn(SVGElement.prototype, "setAttribute").mockImplementation(() => {
@@ -435,10 +435,10 @@ describe("ThoughtBubbles", () => {
 
     it.each([true, false])(
         "Should stop all timers and animation frames on unmount (streaming: %s)",
-        async (isStreaming) => {
+        async (isAwaitingLlm) => {
             vi.useFakeTimers()
             const user = userEvent.setup({advanceTimers: (ms) => vi.advanceTimersByTime(ms)})
-            const {unmount} = renderBubbles({conversations: [makeConversation("c1", "Unmount message")], isStreaming})
+            const {unmount} = renderBubbles({conversations: [makeConversation("c1", "Unmount message")], isAwaitingLlm})
 
             // Leave a hover-clear timeout pending
             await user.hover(screen.getByText("Unmount message"))

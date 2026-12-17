@@ -1,14 +1,15 @@
 // @ts-check
 
 import js from "@eslint/js"
+import eslintReact from "@eslint-react/eslint-plugin"
 import next from "@next/eslint-plugin-next"
+import stylistic from "@stylistic/eslint-plugin"
 import eslintVitest from "@vitest/eslint-plugin"
 import {defineConfig, globalIgnores} from "eslint/config"
 import eslintConfigPrettier from "eslint-config-prettier/flat"
 import {importX} from "eslint-plugin-import-x"
 import jestDom from "eslint-plugin-jest-dom-ya"
 import preferArrowFunctions from "eslint-plugin-prefer-arrow-functions"
-import eslintPluginReact from "eslint-plugin-react"
 import reactHooks from "eslint-plugin-react-hooks"
 import testingLibrary from "eslint-plugin-testing-library"
 import eslintPluginUnicorn from "eslint-plugin-unicorn"
@@ -32,20 +33,14 @@ export default defineConfig([
     importX.flatConfigs.typescript,
 
     reactHooks.configs.flat.recommended,
-    eslintPluginReact.configs.flat["all"],
-
-    // This next one has to be included, or else the React rules will complain that "React is not in scope".
-    // But those rules are wrong -- as of React 17, "React" automatically gets included in the transpilation
-    // process and doesn't *need* to be in scope.
-    eslintPluginReact.configs.flat["jsx-runtime"],
+    eslintReact.configs["all-type-checked"],
 
     eslintConfigPrettier,
 
     {
         plugins: {
-            "typescript-eslint": typescriptEslint.plugin,
             "@next/next": next,
-            react: eslintPluginReact,
+            "@stylistic": stylistic,
             "testing-library": testingLibrary,
         },
         linterOptions: {
@@ -80,13 +75,6 @@ export default defineConfig([
         },
 
         settings: {
-            react: {
-                // If we use "detect" here, we get this error:
-                // TypeError: Error while loading rule 'react/no-direct-mutation-state':
-                // contextOrFilename.getFilename is not a function
-                // See: https://github.com/vercel/next.js/issues/89764#issuecomment-3928272828
-                version: "19",
-            },
             "import/resolver": {
                 node: true,
                 typescript: {
@@ -104,17 +92,22 @@ export default defineConfig([
             // We don't care about Next.js image optimization
             "@next/next/no-img-element": "off",
 
-            // Turn on some optional, stricter settings for this rule
-            "react/jsx-key": [
-                "error",
-                {
-                    checkFragmentShorthand: true,
-                    checkKeyMustBeforeSpread: true,
-                    warnOnDuplicates: true,
-                },
-            ],
+            // eslint-react duplicates these eslint-plugin-react-hooks rules. react-hooks is the source of truth, so
+            // turn off the eslint-react copies to avoid reporting the same problem twice.
+            "@eslint-react/error-boundaries": "off",
+            "@eslint-react/exhaustive-deps": "off",
+            "@eslint-react/globals": "off",
+            "@eslint-react/immutability": "off",
+            "@eslint-react/purity": "off",
+            "@eslint-react/refs": "off",
+            "@eslint-react/rules-of-hooks": "off",
+            "@eslint-react/set-state-in-effect": "off",
+            "@eslint-react/set-state-in-render": "off",
+            "@eslint-react/static-components": "off",
+            "@eslint-react/unsupported-syntax": "off",
+            "@eslint-react/use-memo": "off",
 
-            "react/jsx-no-useless-fragment": [
+            "@eslint-react/jsx-no-useless-fragment": [
                 "error",
                 {
                     allowExpressions: true,
@@ -191,18 +184,6 @@ export default defineConfig([
 
             "prefer-template": "error",
 
-            // Enforce double quotes (already handled by prettier) _and_ prevent backtick expressions with no
-            // interpolation
-            // See: https://github.com/prettier/eslint-config-prettier "special rules" "quotes"
-            quotes: [
-                "error",
-                "double",
-                {
-                    avoidEscape: true,
-                    allowTemplateLiterals: false,
-                },
-            ],
-
             "consistent-return": "error",
             "constructor-super": "error",
             "default-case": "error",
@@ -219,7 +200,6 @@ export default defineConfig([
             "no-func-assign": "error",
             "no-import-assign": "error",
             "no-loss-of-precision": "error",
-            "no-new-symbol": "error",
             "no-obj-calls": "error",
             "no-param-reassign": "error",
             "no-redeclare": "error",
@@ -235,10 +215,12 @@ export default defineConfig([
             "prefer-rest-params": "error",
             "prefer-spread": "error",
             "preserve-caught-error": "warn",
-            "react/jsx-curly-brace-presence": "error",
-            "react/no-array-index-key": "error",
-            "react/no-object-type-as-default-prop": "error",
-            "react/self-closing-comp": "error",
+            "@eslint-react/no-array-index-key": "error",
+            "@eslint-react/no-unstable-default-props": "error",
+            "@stylistic/jsx-curly-brace-presence": "error",
+            "@stylistic/jsx-pascal-case": "error",
+            "@stylistic/jsx-self-closing-comp": "error",
+            "@stylistic/jsx-shorthand-fragment": "error",
             "valid-typeof": "error",
 
             // Plugins for tidying imports. They seem to work harmoniously together with these settings.
@@ -290,8 +272,27 @@ export default defineConfig([
                 },
             ],
             "import-x/no-unresolved": "error",
+            "import-x/consistent-type-specifier-style": "error",
+            "import-x/first": "error",
+            "import-x/newline-after-import": "error",
+            "import-x/no-absolute-path": "error",
+            "import-x/no-amd": "error",
             "import-x/no-commonjs": "error",
             "import-x/no-cycle": "error",
+            "import-x/no-dynamic-require": "error",
+            "import-x/no-empty-named-blocks": "error",
+            "import-x/no-import-module-exports": "error",
+            "import-x/no-mutable-exports": "error",
+            "import-x/no-self-package-import": "error",
+            "import-x/no-webpack-loader-syntax": "error",
+
+            // React Compiler rules from eslint-plugin-react-hooks that are not in its recommended preset
+            "react-hooks/capitalized-calls": "error",
+            "react-hooks/exhaustive-effect-dependencies": "error",
+            "react-hooks/memoized-effect-dependencies": "error",
+            "react-hooks/rule-suppression": "error",
+            "react-hooks/syntax": "error",
+            "react-hooks/void-use-memo": "error",
 
             "sort-imports": [
                 "error",
@@ -306,10 +307,6 @@ export default defineConfig([
 
             // Rules we never want to enable because we disagree with them for this codebase
 
-            // We're fine colocating multiple small components in one file on certain occassions and we'll enforce this
-            // in code reviews.
-            "react/no-multi-comp": "off",
-
             // Requires strict type checks enabled in tsc which we're not ready for yet
             "@typescript-eslint/no-unnecessary-boolean-literal-compare": "off",
 
@@ -319,16 +316,12 @@ export default defineConfig([
             // Too strict for current codebase (many callbacks are typed to return void)
             "@typescript-eslint/strict-void-return": "off",
 
-            // Conflicts with react/sort-comp
-            "@typescript-eslint/member-ordering": "off",
             // We like being explicit about types even when "obvious"
             "@typescript-eslint/no-inferrable-types": "off",
             // These are handy in moderation -- probably should be policed in code reviews.
             "no-bitwise": "off",
             // Controversial, but it's hard to do JSX without these. Probably should be policed in code reviews.
             "no-nested-ternary": "off",
-            // Deprecated rule: see https://eslint.org/docs/latest/rules/no-return-await
-            "no-return-await": "off",
             // Not needed -- TypeScript handles these.
             // Reference: https://typescript-eslint.io/linting/troubleshooting/performance-troubleshooting/
             "import-x/no-named-as-default-member": "off",
@@ -338,58 +331,35 @@ export default defineConfig([
             // End permanently off category
 
             // Rules from the various plugins and base ESLint that we are not yet ready to enable
-            "@typescript-eslint/await-thenable": "off",
-            "@typescript-eslint/consistent-indexed-object-style": "off",
-            "@typescript-eslint/consistent-type-assertions": "off",
             "@typescript-eslint/consistent-type-definitions": "off",
-            "@typescript-eslint/consistent-type-exports": "off",
             "@typescript-eslint/consistent-type-imports": "off",
             "@typescript-eslint/dot-notation": "off",
             "@typescript-eslint/explicit-function-return-type": "off",
             "@typescript-eslint/explicit-member-accessibility": "off",
             "@typescript-eslint/explicit-module-boundary-types": "off",
-            "@typescript-eslint/init-declarations": "off",
-            "@typescript-eslint/lines-around-comment": "off",
             "@typescript-eslint/max-params": "off",
+            "@typescript-eslint/member-ordering": "off",
             "@typescript-eslint/naming-convention": "off",
             "@typescript-eslint/no-base-to-string": "off",
             "@typescript-eslint/no-confusing-void-expression": "off",
-            "@typescript-eslint/no-duplicate-type-constituents": "off",
-            "@typescript-eslint/no-extraneous-class": "off",
-            "@typescript-eslint/no-floating-promises": "off",
-            "@typescript-eslint/no-implied-eval": "off",
-            "@typescript-eslint/no-invalid-this": "off",
             "@typescript-eslint/no-magic-numbers": "off",
             "@typescript-eslint/no-misused-promises": "off",
-            "@typescript-eslint/no-mixed-enums": "off",
-            "@typescript-eslint/no-redundant-type-constituents": "off",
-            "@typescript-eslint/no-throw-literal": "off",
             "@typescript-eslint/no-unnecessary-condition": "off",
-            "@typescript-eslint/no-unnecessary-qualifier": "off",
             "@typescript-eslint/no-unsafe-argument": "off",
             "@typescript-eslint/no-unsafe-assignment": "off",
             "@typescript-eslint/no-unsafe-call": "off",
             "@typescript-eslint/no-unsafe-member-access": "off",
             "@typescript-eslint/no-unsafe-return": "off",
-            "@typescript-eslint/no-unnecessary-type-arguments": "off",
             "@typescript-eslint/no-unsafe-enum-comparison": "off",
-            "@typescript-eslint/non-nullable-type-assertion-style": "off",
             "@typescript-eslint/prefer-includes": "off",
             "@typescript-eslint/no-unsafe-type-assertion": "off",
-            "@typescript-eslint/prefer-readonly": "off",
-            "@typescript-eslint/prefer-reduce-type-parameter": "off",
-            "@typescript-eslint/prefer-return-this-type": "off",
-            "@typescript-eslint/require-array-sort-compare": "off",
             "@typescript-eslint/unbound-method": "off",
-            "@typescript-eslint/no-for-in-array": "off",
-            "@typescript-eslint/object-curly-spacing": "off",
             "@typescript-eslint/prefer-destructuring": "off",
             "@typescript-eslint/prefer-enum-initializers": "off",
             "@typescript-eslint/prefer-nullish-coalescing": "off",
             "@typescript-eslint/prefer-readonly-parameter-types": "off",
             "@typescript-eslint/promise-function-async": "off",
             "@typescript-eslint/require-await": "off",
-            "@typescript-eslint/restrict-plus-operands": "off",
             "@typescript-eslint/restrict-template-expressions": "off",
             "@typescript-eslint/sort-type-constituents": "off",
             "@typescript-eslint/strict-boolean-expressions": "off",
@@ -397,7 +367,6 @@ export default defineConfig([
             "capitalized-comments": "off",
             complexity: "off",
             "func-names": "off",
-            "func-style": "off",
             "id-length": "off",
             "init-declarations": "off",
             "line-comment-position": "off",
@@ -425,45 +394,12 @@ export default defineConfig([
             "no-void": "off",
             "one-var": "off",
             "prefer-destructuring": "off",
-            radix: "off",
             "react-hooks/set-state-in-effect": "off",
-            "react/destructuring-assignment": "off",
-            "react/forbid-component-props": "off",
-            // Causes an error: "context.getSourceCode is not a function" -- ESLint 10 issue?
-            "react/forward-ref-uses-ref": "off",
-            "react/function-component-definition": "off",
-            "react/jsx-boolean-value": "off",
-            "react/jsx-closing-bracket-location": "off",
-            "react/jsx-closing-tag-location": "off",
-            "react/jsx-curly-newline": "off",
-            "react/jsx-curly-spacing": "off",
-            "react/jsx-filename-extension": "off",
-            "react/jsx-first-prop-new-line": "off",
-            "react/jsx-indent": "off",
-            "react/jsx-indent-props": "off",
-            "react/jsx-max-depth": "off",
-            "react/jsx-max-props-per-line": "off",
-            "react/jsx-newline": "off",
-            "react/jsx-no-bind": "off",
-            "react/jsx-no-leaked-render": "off",
-            "react/jsx-no-literals": "off",
-            "react/jsx-one-expression-per-line": "off",
-            "react/jsx-props-no-multi-spaces": "off",
-            "react/jsx-props-no-spreading": "off",
-            "react/jsx-sort-props": "off",
-            "react/jsx-tag-spacing": "off",
-            "react/jsx-wrap-multilines": "off",
-            "react/no-unstable-nested-components": "off",
-            "react/prefer-read-only-props": "off",
-            "react/prop-types": "off",
-            "react/require-default-props": "off",
-            "react/require-optimization": "off",
             "require-await": "off",
             "sort-keys": "off",
             "spaced-comment": "off",
             "unicorn/consistent-existence-index-check": "off",
             "unicorn/no-await-expression-member": "off",
-            "unicorn/no-static-only-class": "off",
             "unicorn/prefer-set-has": "off",
             "unicorn/no-useless-undefined": "off",
             "unicorn/no-named-default": "off",
@@ -497,12 +433,6 @@ export default defineConfig([
         },
     },
     {
-        files: ["**/*.{ts,tsx}"],
-        rules: {
-            "@typescript-eslint/no-unused-private-class-members": "error",
-        },
-    },
-    {
         // Test-specific rule configuration
         files: ["**/__tests__/**/*.{js,ts,jsx,tsx}"],
 
@@ -530,6 +460,9 @@ export default defineConfig([
             "testing-library/no-await-sync-queries": "error",
             "testing-library/no-dom-import": "error",
             "testing-library/no-manual-cleanup": "error",
+            "testing-library/prefer-user-event": "error",
+            "testing-library/prefer-user-event-setup": "error",
+            "vitest/warn-todo": "error",
 
             // Sorry testing-library: these are too useful to block.
             "testing-library/no-container": "off",
@@ -539,8 +472,7 @@ export default defineConfig([
             // Don't care about these rules in tests
             "max-classes-per-file": "off",
             "@next/next/no-img-element": "off",
-            "react/display-name": "off",
-            "react/no-array-index-key": "off",
+            "@eslint-react/no-children-to-array": "off",
             "@typescript-eslint/no-dynamic-delete": "off",
 
             // Too noisy for now, but we should gradually enable and fix these
@@ -575,11 +507,7 @@ export default defineConfig([
     {
         // re-enable these rules _after_ prettier since prettier disables them
         rules: {
-            // TODO: eventually these "formatting" rules should be replaced by stylistic as they are deprecated
-            // by eslint, but still function for now.
-            // See: https://eslint.org/blog/2023/10/deprecating-formatting-rules/
-
-            "max-len": [
+            "@stylistic/max-len": [
                 "error",
                 {
                     code: 120,
@@ -590,29 +518,32 @@ export default defineConfig([
 
             // Enforce double quotes (already handled by prettier) _and_ prevent backtick expressions with no
             // interpolation See: https://github.com/prettier/eslint-config-prettier "special rules" "quotes"
-            quotes: [
+            "@stylistic/quotes": [
                 "error",
                 "double",
                 {
                     avoidEscape: true,
-                    allowTemplateLiterals: false,
+                    allowTemplateLiterals: "never",
                 },
             ],
             // Would like to leave this at the default setting (max = 1) but that excludes functional incantations that
             // we would like to allow such as nodes.forEach(node => {node.doSomething})
             // See: https://github.com/eslint/eslint/issues/9210
-            "max-statements-per-line": ["error", {max: 2}],
+            "@stylistic/max-statements-per-line": ["error", {max: 2}],
 
             "no-new-native-nonconstructor": "error",
             "no-class-assign": "error",
             "import-x/no-anonymous-default-export": "error",
-            "@typescript-eslint/no-empty-interface": "error",
         },
     },
     // Disable typed linting rules for non-TypeScript files since they're not applicable
     {
         files: ["**/*.{js,mjs,cjs}"],
         ...typescriptEslint.configs.disableTypeChecked,
+    },
+    {
+        files: ["**/*.{js,mjs,cjs}"],
+        ...eslintReact.configs["disable-type-checked"],
     },
     {
         files: ["**/eslint.config.mjs"],

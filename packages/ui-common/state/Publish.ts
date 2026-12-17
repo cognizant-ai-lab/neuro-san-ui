@@ -16,9 +16,9 @@ limitations under the License.
 
 import {create} from "zustand"
 
+import {PublishedNetwork} from "../controller/publish/Publish"
 import {useEnvironmentStore} from "./Environment"
 import {useSettingsStore} from "./Settings"
-import {PublishedNetwork} from "../controller/publish/Publish"
 
 export enum PublishStatus {
     Publishing = "Publishing",

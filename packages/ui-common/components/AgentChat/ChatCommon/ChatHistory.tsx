@@ -2,10 +2,10 @@ import {BaseMessage} from "@langchain/core/messages"
 import {useTheme} from "@mui/material/styles"
 import {FC} from "react"
 
-import {Conversation} from "./Conversation"
-import {ConversationTurn, MessageRole} from "./ConversationTurn"
 import {glassSurface, SHEEN_RADIUS} from "../../../Theme/sheen"
 import {AccordionLite} from "../../Common/AccordionLite"
+import {Conversation} from "./Conversation"
+import {ConversationTurn, MessageRole} from "./ConversationTurn"
 
 // #region: Types
 interface ChatHistoryProps {

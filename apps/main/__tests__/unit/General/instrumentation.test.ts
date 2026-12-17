@@ -72,18 +72,16 @@ describe("instrumentation", () => {
         enableGoogleAnalytics: boolean,
         enablePublishing: boolean,
         gaMeasurementID: string,
-        openAIKeySet: string,
         logoServiceTokenSet: string,
         neuroSanServerURL: string,
         publishServerURL: string,
         bearerTokenSet: string
     ) => {
-        expect(console.info).toHaveBeenCalledTimes(10)
+        expect(console.info).toHaveBeenCalledTimes(9)
         expect(console.info).toHaveBeenCalledWith("Start-up: Environment variables checked successfully.")
         expect(console.info).toHaveBeenCalledWith("Authentication enabled:", enableAuthentication)
         expect(console.info).toHaveBeenCalledWith("Google Analytics enabled:", enableGoogleAnalytics)
         expect(console.info).toHaveBeenCalledWith("Google Analytics Measurement ID:", gaMeasurementID)
-        expect(console.info).toHaveBeenCalledWith("OpenAI API key:", openAIKeySet)
         expect(console.info).toHaveBeenCalledWith("Logo service token:", logoServiceTokenSet)
         expect(console.info).toHaveBeenCalledWith("Neuro SAN server URL:", neuroSanServerURL)
         expect(console.info).toHaveBeenCalledWith("Publishing enabled:", enablePublishing)
@@ -101,7 +99,6 @@ describe("instrumentation", () => {
             true,
             true,
             `${GA_MEASUREMENT_ID_ENV_VAR}-test_value`,
-            "set",
             "set",
             "NEURO_SAN_SERVER_URL-test_value",
             "PUBLISH_SERVER_URL-test_value",
@@ -160,7 +157,6 @@ describe("instrumentation", () => {
             true,
             `${GA_MEASUREMENT_ID_ENV_VAR}-test_value`,
             "set",
-            "set",
             "NEURO_SAN_SERVER_URL-test_value",
             "PUBLISH_SERVER_URL-test_value",
             "set"
@@ -196,7 +192,6 @@ describe("instrumentation", () => {
             false,
             false,
             false,
-            "not set",
             "not set",
             "not set",
             "NEURO_SAN_SERVER_URL-test_value",

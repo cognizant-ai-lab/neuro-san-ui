@@ -8,6 +8,7 @@ import {mockFetch} from "../../../../../__tests__/common/TestUtils"
 import {NotificationType, sendNotification} from "../../../components/Common/notification"
 import {PUBLISH_SERVER_HOST_LABEL} from "../../../components/Settings/PublishSettings"
 import {SettingsDialog} from "../../../components/Settings/SettingsDialog"
+import {getBrandingSuggestions} from "../../../controller/agent/BrandingSuggestions"
 import {BrandingSuggestions} from "../../../controller/Types/Branding"
 import {useEnvironmentStore} from "../../../state/Environment"
 import {DEFAULT_SETTINGS, getApiKey, LogoSource, useSettingsStore} from "../../../state/Settings"
@@ -16,6 +17,7 @@ import {PALETTES} from "../../../Theme/Palettes"
 // Mock notification system
 vi.mock("../../../components/Common/notification")
 vi.mock("../../../controller/publish/Publish")
+vi.mock("../../../controller/agent/BrandingSuggestions")
 
 // Fading checkmark behavior is covered by FadingCheckmark.test.tsx.
 vi.mock("../../../components/Settings/FadingCheckmark", () => ({
@@ -71,7 +73,7 @@ describe("SettingsDialog", () => {
     }
 
     const mockBrandingResult = () => {
-        global.fetch = mockFetch(BRANDING_SUGGESTIONS_RESPONSE)
+        vi.mocked(getBrandingSuggestions).mockResolvedValue(BRANDING_SUGGESTIONS_RESPONSE)
     }
 
     it("renders the SettingsDialog with default props", async () => {
@@ -649,6 +651,7 @@ describe("SettingsDialog", () => {
 
         // Simulate the onChange event with a new color value.
         // Can't do this in a more "user-like" way since JSDom doesn't really implement the color-picker input.
+        // eslint-disable-next-line testing-library/prefer-user-event -- userEvent cannot type into a color input
         fireEvent.change(colorInput, {target: {value: color}})
 
         const appearanceSettings = useSettingsStore.getState().settings.appearance
@@ -880,226 +883,278 @@ describe("SettingsDialog", () => {
         expect(settingsAfter.appearance.agentNodeColor).toBe(agentNodeColor)
     })
 
-    it("applies branding for requested customer", async () => {
-        mockBrandingResult()
-        render(
-            <SettingsDialog
-                id="settings-dialog"
-                isOpen={true}
-                logoServiceToken="test-logo-service-token-456"
-            />
-        )
+    describe("Branding", () => {
+        // Branding needs a saved OpenAI key
+        beforeEach(() => {
+            useSettingsStore.getState().updateSettings({
+                apiKeys: {
+                    OpenAI: {
+                        expiresAt: NEVER,
+                        value: TEST_API_KEY,
+                    },
+                },
+            })
+        })
 
-        expect(useSettingsStore.getState().settings.branding.logoSource).toEqual<LogoSource>("none")
+        it("applies branding for requested customer", async () => {
+            mockBrandingResult()
+            render(
+                <SettingsDialog
+                    id="settings-dialog"
+                    isOpen={true}
+                    logoServiceToken="test-logo-service-token-456"
+                />
+            )
 
-        const customerName = "Acme"
-        await enterCustomerName(customerName)
+            expect(useSettingsStore.getState().settings.branding.logoSource).toEqual<LogoSource>("none")
 
-        // Check that the store was updated with the new customer name
-        const brandingSettings = useSettingsStore.getState().settings.branding
-        const appearanceSettings = useSettingsStore.getState().settings.appearance
+            const customerName = "Acme"
+            await enterCustomerName(customerName)
 
-        expect(brandingSettings.customer).toBe(customerName)
-        expect(appearanceSettings.rangePalette).toBe("brand")
-        expect(appearanceSettings.plasmaColor).toBe(BRANDING_SUGGESTIONS_RESPONSE.plasma)
-        expect(appearanceSettings.agentNodeColor).toBe(BRANDING_SUGGESTIONS_RESPONSE.nodeColor)
-        expect(brandingSettings.primary).toBe(BRANDING_SUGGESTIONS_RESPONSE.primary)
-        expect(brandingSettings.secondary).toBe(BRANDING_SUGGESTIONS_RESPONSE.secondary)
-        expect(brandingSettings.background).toBe(BRANDING_SUGGESTIONS_RESPONSE.background)
-        expect(brandingSettings.rangePalette).toEqual(BRANDING_SUGGESTIONS_RESPONSE.rangePalette)
-        expect(brandingSettings.iconSuggestion).toBe(BRANDING_SUGGESTIONS_RESPONSE.iconSuggestion)
-        expect(brandingSettings.logoSource).toBe("auto")
-    })
+            // Check that the store was updated with the new customer name
+            const brandingSettings = useSettingsStore.getState().settings.branding
+            const appearanceSettings = useSettingsStore.getState().settings.appearance
 
-    it("applies branding when Enter is pressed", async () => {
-        mockBrandingResult()
-        render(
-            <SettingsDialog
-                id="settings-dialog"
-                isOpen={true}
-                logoServiceToken="test-logo-service-token-456"
-            />
-        )
+            expect(brandingSettings.customer).toBe(customerName)
+            expect(appearanceSettings.rangePalette).toBe("brand")
+            expect(appearanceSettings.plasmaColor).toBe(BRANDING_SUGGESTIONS_RESPONSE.plasma)
+            expect(appearanceSettings.agentNodeColor).toBe(BRANDING_SUGGESTIONS_RESPONSE.nodeColor)
+            expect(brandingSettings.primary).toBe(BRANDING_SUGGESTIONS_RESPONSE.primary)
+            expect(brandingSettings.secondary).toBe(BRANDING_SUGGESTIONS_RESPONSE.secondary)
+            expect(brandingSettings.background).toBe(BRANDING_SUGGESTIONS_RESPONSE.background)
+            expect(brandingSettings.rangePalette).toEqual(BRANDING_SUGGESTIONS_RESPONSE.rangePalette)
+            expect(brandingSettings.iconSuggestion).toBe(BRANDING_SUGGESTIONS_RESPONSE.iconSuggestion)
+            expect(brandingSettings.logoSource).toBe("auto")
+        })
 
-        const customerName = "Acme"
-        await enterCustomerName(customerName, false)
-        await user.keyboard("{Enter}")
+        it("applies branding when Enter is pressed", async () => {
+            mockBrandingResult()
+            render(
+                <SettingsDialog
+                    id="settings-dialog"
+                    isOpen={true}
+                    logoServiceToken="test-logo-service-token-456"
+                />
+            )
 
-        expect(useSettingsStore.getState().settings.branding.customer).toBe(customerName)
-        expect(useSettingsStore.getState().settings.branding.logoSource).toBe("auto")
-    })
+            const customerName = "Acme"
+            await enterCustomerName(customerName, false)
+            await user.keyboard("{Enter}")
 
-    it("changes the logo source for branded customers", async () => {
-        mockBrandingResult()
-        render(
-            <SettingsDialog
-                id="settings-dialog"
-                isOpen={true}
-                logoServiceToken="test-logo-service-token-456"
-            />
-        )
+            expect(useSettingsStore.getState().settings.branding.customer).toBe(customerName)
+            expect(useSettingsStore.getState().settings.branding.logoSource).toBe("auto")
+        })
 
-        const customerName = "Acme"
-        await enterCustomerName(customerName)
-        const logoOptionsContainer = screen.getByRole("group", {name: "logo-selection"}).closest("span").closest("div")
+        it("changes the logo source for branded customers", async () => {
+            mockBrandingResult()
+            render(
+                <SettingsDialog
+                    id="settings-dialog"
+                    isOpen={true}
+                    logoServiceToken="test-logo-service-token-456"
+                />
+            )
 
-        const logoNoneButton = within(logoOptionsContainer).getByRole("button", {name: "None"})
-        await user.click(logoNoneButton)
+            const customerName = "Acme"
+            await enterCustomerName(customerName)
+            const logoOptionsContainer = screen
+                .getByRole("group", {name: "logo-selection"})
+                .closest("span")
+                .closest("div")
 
-        // Logo source should be set to "none", meaning no logo will be shown even if we have suggestions
-        expect(useSettingsStore.getState().settings.branding.logoSource).toEqual<LogoSource>("none")
+            const logoNoneButton = within(logoOptionsContainer).getByRole("button", {name: "None"})
+            await user.click(logoNoneButton)
 
-        // Click the already-selected button
-        await user.click(logoNoneButton)
+            // Logo source should be set to "none", meaning no logo will be shown even if we have suggestions
+            expect(useSettingsStore.getState().settings.branding.logoSource).toEqual<LogoSource>("none")
 
-        // Should still be "none"
-        expect(useSettingsStore.getState().settings.branding.logoSource).toEqual<LogoSource>("none")
+            // Click the already-selected button
+            await user.click(logoNoneButton)
 
-        // Preview should show the "(None)" text indicating no logo will be shown
-        within(logoOptionsContainer).getByText("(None)")
+            // Should still be "none"
+            expect(useSettingsStore.getState().settings.branding.logoSource).toEqual<LogoSource>("none")
 
-        // Now click "generic"
-        const logoGenericButton = within(logoOptionsContainer).getByRole("button", {name: "Generic"})
-        await user.click(logoGenericButton)
+            // Preview should show the "(None)" text indicating no logo will be shown
+            within(logoOptionsContainer).getByText("(None)")
 
-        expect(useSettingsStore.getState().settings.branding.logoSource).toBe("generic")
+            // Now click "generic"
+            const logoGenericButton = within(logoOptionsContainer).getByRole("button", {name: "Generic"})
+            await user.click(logoGenericButton)
 
-        // Should show the generic icon suggestion (Add)
-        within(logoOptionsContainer).getByTestId("AddIcon")
+            expect(useSettingsStore.getState().settings.branding.logoSource).toBe("generic")
 
-        // Now the "auto" option
-        const logoAutoButton = within(logoOptionsContainer).getByRole("button", {name: "Auto"})
-        await user.click(logoAutoButton)
-        expect(useSettingsStore.getState().settings.branding.logoSource).toBe("auto")
+            // Should show the generic icon suggestion (Add)
+            within(logoOptionsContainer).getByTestId("AddIcon")
 
-        // Should show the logo from logo.dev with the correct URL (we can check for the img element and its src)
-        const logoImg = within(logoOptionsContainer).getByRole("img", {name: `${customerName} Logo`})
-        expect(logoImg).toBeInTheDocument()
-        expect(logoImg).toHaveAttribute(
-            "src",
-            expect.stringContaining(`https://img.logo.dev/name/${encodeURIComponent(customerName)}`)
-        )
-    })
+            // Now the "auto" option
+            const logoAutoButton = within(logoOptionsContainer).getByRole("button", {name: "Auto"})
+            await user.click(logoAutoButton)
+            expect(useSettingsStore.getState().settings.branding.logoSource).toBe("auto")
 
-    it("clears branding settings", async () => {
-        mockBrandingResult()
-        render(
-            <SettingsDialog
-                id="settings-dialog"
-                isOpen={true}
-                logoServiceToken="test-logo-service-token-456"
-            />
-        )
+            // Should show the logo from logo.dev with the correct URL (we can check for the img element and its src)
+            const logoImg = within(logoOptionsContainer).getByRole("img", {name: `${customerName} Logo`})
+            expect(logoImg).toBeInTheDocument()
+            expect(logoImg).toHaveAttribute(
+                "src",
+                expect.stringContaining(`https://img.logo.dev/name/${encodeURIComponent(customerName)}`)
+            )
+        })
 
-        await enterCustomerName("Acme")
+        it("clears branding settings", async () => {
+            mockBrandingResult()
+            render(
+                <SettingsDialog
+                    id="settings-dialog"
+                    isOpen={true}
+                    logoServiceToken="test-logo-service-token-456"
+                />
+            )
 
-        const clearBrandingButton = screen.getByRole("button", {name: "Clear"})
-        await user.click(clearBrandingButton)
+            await enterCustomerName("Acme")
 
-        // Relevant settings should be back to default values
-        expect(useSettingsStore.getState().settings.branding).toMatchObject(DEFAULT_SETTINGS.branding)
-        expect(useSettingsStore.getState().settings.appearance.rangePalette).toBe(
-            DEFAULT_SETTINGS.appearance.rangePalette
-        )
-    })
+            const clearBrandingButton = screen.getByRole("button", {name: "Clear"})
+            await user.click(clearBrandingButton)
 
-    it("Handles missing branding values from server", async () => {
-        global.fetch = mockFetch({
+            // Relevant settings should be back to default values
+            expect(useSettingsStore.getState().settings.branding).toMatchObject(DEFAULT_SETTINGS.branding)
+            expect(useSettingsStore.getState().settings.appearance.rangePalette).toBe(
+                DEFAULT_SETTINGS.appearance.rangePalette
+            )
+        })
+
+        it("Handles missing branding values from the branding suggester", async () => {
             // Simulate missing values by returning an empty object
+            vi.mocked(getBrandingSuggestions).mockResolvedValue({} as BrandingSuggestions)
+
+            render(
+                <SettingsDialog
+                    id="settings-dialog"
+                    isOpen={true}
+                />
+            )
+
+            const customerName = "Acme"
+            await enterCustomerName(customerName)
+
+            // Check that the store was updated with the new customer name
+            const brandingSettings = useSettingsStore.getState().settings.branding
+            const appearanceSettings = useSettingsStore.getState().settings.appearance
+            expect(brandingSettings.customer).toBe(customerName)
+            expect(appearanceSettings.rangePalette).toBe("brand")
+            expect(appearanceSettings.plasmaColor).toBe(DEFAULT_SETTINGS.appearance.plasmaColor)
+            expect(appearanceSettings.agentNodeColor).toBe(DEFAULT_SETTINGS.appearance.agentNodeColor)
+            expect(brandingSettings.primary).toBe(null)
+            expect(brandingSettings.secondary).toBe(null)
+            expect(brandingSettings.background).toBe(null)
+            expect(brandingSettings.rangePalette).toEqual(null)
         })
 
-        render(
-            <SettingsDialog
-                id="settings-dialog"
-                isOpen={true}
-            />
-        )
+        it("Handles exception when retrieving branding suggestions", async () => {
+            const networkError = "Network error"
+            vi.mocked(getBrandingSuggestions).mockRejectedValue(new Error(networkError))
+            render(
+                <SettingsDialog
+                    id="settings-dialog"
+                    isOpen={true}
+                />
+            )
 
-        const customerName = "Acme"
-        await enterCustomerName(customerName)
+            // Spy on console.warn to suppress output during test
+            const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(vi.fn())
 
-        // Check that the store was updated with the new customer name
-        const brandingSettings = useSettingsStore.getState().settings.branding
-        const appearanceSettings = useSettingsStore.getState().settings.appearance
-        expect(brandingSettings.customer).toBe(customerName)
-        expect(appearanceSettings.rangePalette).toBe("brand")
-        expect(appearanceSettings.plasmaColor).toBe(DEFAULT_SETTINGS.appearance.plasmaColor)
-        expect(appearanceSettings.agentNodeColor).toBe(DEFAULT_SETTINGS.appearance.agentNodeColor)
-        expect(brandingSettings.primary).toBe(null)
-        expect(brandingSettings.secondary).toBe(null)
-        expect(brandingSettings.background).toBe(null)
-        expect(brandingSettings.rangePalette).toEqual(null)
-    })
+            const customerName = "Acme"
+            await enterCustomerName(customerName)
 
-    it("Handles exception when retrieving branding suggestions", async () => {
-        const networkError = "Network error"
-        global.fetch = vi.fn().mockRejectedValue(new Error(networkError))
-        render(
-            <SettingsDialog
-                id="settings-dialog"
-                isOpen={true}
-            />
-        )
-
-        // Spy on console.warn to suppress output during test
-        const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(vi.fn())
-
-        const customerName = "Acme"
-        await enterCustomerName(customerName)
-
-        expect(consoleErrorSpy).toHaveBeenCalledWith(
-            expect.stringMatching(new RegExp(`Failed to fetch branding suggestions.*"${customerName}"`, "u")),
-            expect.objectContaining({message: networkError})
-        )
-    })
-
-    it("Handles null response when retrieving branding suggestions", async () => {
-        global.fetch = mockFetch(null)
-
-        const customer = "OldCustomer"
-
-        useSettingsStore.getState().updateSettings({
-            branding: {
-                customer,
-            },
+            expect(consoleErrorSpy).toHaveBeenCalledWith(
+                expect.stringMatching(new RegExp(`Failed to fetch branding suggestions.*"${customerName}"`, "u")),
+                expect.objectContaining({message: networkError})
+            )
         })
 
-        render(
-            <SettingsDialog
-                id="settings-dialog"
-                isOpen={true}
-            />
-        )
+        it("leaves branding unchanged when there are no branding suggestions", async () => {
+            vi.mocked(getBrandingSuggestions).mockResolvedValue(null)
 
-        const customerName = "Acme"
-        await enterCustomerName(customerName)
+            const customer = "OldCustomer"
 
-        // Customer name should be unchanged
-        expect(useSettingsStore.getState().settings.branding.customer).toBe(customer)
-    })
+            useSettingsStore.getState().updateSettings({
+                branding: {
+                    customer,
+                },
+            })
 
-    it("Handles customer but no logo token", async () => {
-        global.fetch = mockFetch(BRANDING_SUGGESTIONS_RESPONSE)
+            render(
+                <SettingsDialog
+                    id="settings-dialog"
+                    isOpen={true}
+                />
+            )
 
-        render(
-            <SettingsDialog
-                id="settings-dialog"
-                isOpen={true}
-            />
-        )
+            const customerName = "Acme"
+            await enterCustomerName(customerName)
 
-        await enterCustomerName("Acme", true)
+            // Customer name should be unchanged
+            expect(useSettingsStore.getState().settings.branding.customer).toBe(customer)
+        })
 
-        const logoOptionsContainer = screen.getByRole("group", {name: "logo-selection"})
+        it("disables Apply and explains why when no OpenAI key is saved", async () => {
+            useSettingsStore.getState().resetSettings()
+            render(
+                <SettingsDialog
+                    id="settings-dialog"
+                    isOpen={true}
+                />
+            )
 
-        const errorTooltip = within(logoOptionsContainer).getByLabelText(/Cannot use Auto logo source/u)
+            await enterCustomerName("Acme", false)
 
-        // Get span that wraps the button
-        const autoButtonSpan = within(logoOptionsContainer).getByRole("button", {name: "Auto"}).parentElement
+            const applyButton = screen.getByRole("button", {name: "Apply"})
+            expect(applyButton).toBeDisabled()
 
-        // Hover and make sure we get the tooltip
-        await user.hover(autoButtonSpan)
-        expect(errorTooltip).toBeVisible()
+            await user.hover(applyButton.parentElement)
+            expect(await screen.findByRole("tooltip")).toHaveTextContent(/requires an OpenAI API key/u)
+
+            await user.keyboard("{Enter}")
+            expect(getBrandingSuggestions).not.toHaveBeenCalled()
+        })
+
+        it("asks for a customer name when an OpenAI key is saved but the name is blank", async () => {
+            render(
+                <SettingsDialog
+                    id="settings-dialog"
+                    isOpen={true}
+                />
+            )
+
+            const applyButton = screen.getByRole("button", {name: "Apply"})
+            expect(applyButton).toBeDisabled()
+
+            await user.hover(applyButton.parentElement)
+            expect(await screen.findByRole("tooltip")).toHaveTextContent("Enter a customer or organization name")
+        })
+
+        it("Handles customer but no logo token", async () => {
+            mockBrandingResult()
+
+            render(
+                <SettingsDialog
+                    id="settings-dialog"
+                    isOpen={true}
+                />
+            )
+
+            await enterCustomerName("Acme", true)
+
+            const logoOptionsContainer = screen.getByRole("group", {name: "logo-selection"})
+
+            const errorTooltip = within(logoOptionsContainer).getByLabelText(/Cannot use Auto logo source/u)
+
+            // Get span that wraps the button
+            const autoButtonSpan = within(logoOptionsContainer).getByRole("button", {name: "Auto"}).parentElement
+
+            // Hover and make sure we get the tooltip
+            await user.hover(autoButtonSpan)
+            expect(errorTooltip).toBeVisible()
+        })
     })
 
     describe("additional coverage", () => {
@@ -1130,7 +1185,6 @@ describe("SettingsDialog", () => {
         })
 
         it("does not apply branding when Enter is pressed with a blank customer name", async () => {
-            global.fetch = vi.fn()
             renderDialog()
 
             const customerInput = screen.getByPlaceholderText(/Company or organization name/u)
@@ -1138,7 +1192,7 @@ describe("SettingsDialog", () => {
             await user.keyboard("{Enter}")
             await user.keyboard("a{Backspace}{Enter}")
 
-            expect(global.fetch).not.toHaveBeenCalled()
+            expect(getBrandingSuggestions).not.toHaveBeenCalled()
         })
 
         it.each(["generic", "auto"] as const)("renders a logo preview for logoSource=%s without customer", (source) => {

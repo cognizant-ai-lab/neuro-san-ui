@@ -25,14 +25,14 @@ import {styled} from "@mui/material/styles"
 import TextField from "@mui/material/TextField"
 import {FC, useState} from "react"
 
-import {FadingCheckmark, useCheckmarkFade} from "./FadingCheckmark"
-import {SettingsSubsection} from "./SettingsLayout"
-import {SettingsRow} from "./SettingsRow"
 import {checkHealth} from "../../controller/publish/Publish"
 import {useEnvironmentStore} from "../../state/Environment"
 import {useSettingsStore} from "../../state/Settings"
 import {normalizeUrlInput, Protocol, stripProtocol} from "../../utils/Url"
 import {StatusLight} from "../Common/StatusLight"
+import {FadingCheckmark, useCheckmarkFade} from "./FadingCheckmark"
+import {SettingsSubsection} from "./SettingsLayout"
+import {SettingsRow} from "./SettingsRow"
 
 export const DEFAULT_PUBLISH_SERVER_LABEL = "Use the default publishing server"
 export const ORG_NAME_LABEL = "Org name"
@@ -69,7 +69,7 @@ export const PublishSettings: FC<PublishSettingsProps> = ({id}) => {
     const effectiveServerUrl = savedServerUrl || defaultServerUrl
 
     const [protocol, setProtocol] = useState<Protocol>(effectiveServerUrl.startsWith("http://") ? "http" : "https")
-    const [hostInput, setHostInput] = useState(stripProtocol(effectiveServerUrl))
+    const [hostInput, setHostInput] = useState(() => stripProtocol(effectiveServerUrl))
     const [isServerReachable, setIsServerReachable] = useState<boolean | null>(null)
     const [orgNameInput, setOrgNameInput] = useState(savedOrgName)
     const savedCheckmark = useCheckmarkFade()

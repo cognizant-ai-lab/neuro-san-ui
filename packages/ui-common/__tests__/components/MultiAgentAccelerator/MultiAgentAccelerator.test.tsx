@@ -799,7 +799,7 @@ describe("MultiAgentAccelerator", () => {
             })
 
             // Simulate Escape key
-            await userEvent.keyboard("{Escape}")
+            await user.keyboard("{Escape}")
 
             expect(handleStopMock).toHaveBeenCalledTimes(1)
         })
@@ -812,7 +812,7 @@ describe("MultiAgentAccelerator", () => {
             })
 
             // Simulate Escape key
-            await userEvent.keyboard("{Enter}")
+            await user.keyboard("{Enter}")
 
             expect(handleStopMock).not.toHaveBeenCalled()
         })
@@ -824,7 +824,7 @@ describe("MultiAgentAccelerator", () => {
             handleClearChatMock.mockClear()
 
             const addButton = screen.getByRole("button", {name: "Add New Network"})
-            await userEvent.click(addButton)
+            await user.click(addButton)
 
             expect(handleClearChatMock).toHaveBeenCalledTimes(1)
         })
@@ -1093,6 +1093,7 @@ describe("MultiAgentAccelerator", () => {
             // Need to simulate starting the stream to trigger the popover for the Agent Network Designer
             vi.spyOn(console, "debug").mockImplementation(vi.fn())
             await act(async () => {
+                setIsAwaitingLlm(true)
                 onStreamingStarted()
             })
 
@@ -1111,6 +1112,7 @@ describe("MultiAgentAccelerator", () => {
 
             // Simulate streaming end to close the popover
             await act(async () => {
+                setIsAwaitingLlm(false)
                 onStreamingComplete()
             })
 
@@ -1128,6 +1130,7 @@ describe("MultiAgentAccelerator", () => {
             // Need to simulate starting the stream to trigger the popover for the Agent Network Designer
             vi.spyOn(console, "debug").mockImplementation(vi.fn())
             await act(async () => {
+                setIsAwaitingLlm(true)
                 onStreamingStarted()
             })
 

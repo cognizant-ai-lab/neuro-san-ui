@@ -24,8 +24,6 @@ import httpStatus from "http-status"
 import {LayoutGroup} from "motion/react"
 import {FC, useEffect, useState} from "react"
 
-import {AgentNetworkNodeProps, AgentNetworkTreeItem} from "./AgentNetworkTreeItem"
-import {buildTreeViewItems, findTreeItemById} from "./TreeBuilder"
 import {testConnection, TestConnectionResult} from "../../../controller/agent/Agent"
 import {NetworkIconSuggestions} from "../../../controller/Types/NetworkIconSuggestions"
 import {AgentInfo} from "../../../generated/neuro-san/NeuroSanClient"
@@ -34,6 +32,8 @@ import {TemporaryNetwork} from "../../../state/TemporaryNetworks"
 import {getSheen, SHEEN_FONT_DISPLAY, SHEEN_RADIUS} from "../../../Theme/sheen"
 import {StatusLight} from "../../Common/StatusLight"
 import {AGENT_NETWORK_DESIGNER_ID, TEMPORARY_NETWORK_FOLDER} from "../const"
+import {AgentNetworkNodeProps, AgentNetworkTreeItem} from "./AgentNetworkTreeItem"
+import {buildTreeViewItems, findTreeItemById} from "./TreeBuilder"
 
 //#region Constants
 
@@ -338,12 +338,12 @@ export const Sidebar: FC<SidebarProps> = ({
                             {neuroSanServerStatus?.healthCheckResponse?.versions?.["neuro-san-studio"] ?? "unknown"}
                         </Typography>
                     </Box>
-                    {!neuroSanServerStatus?.success && neuroSanServerStatus?.httpStatus && (
+                    {!neuroSanServerStatus?.success && Boolean(neuroSanServerStatus?.httpStatus) && (
                         <>
                             {
                                 <Typography variant="body2">
                                     <strong>HTTP status:</strong>{" "}
-                                    {/* eslint-disable-next-line max-len -- feels unnatural to break it */}
+                                    {/* eslint-disable-next-line @stylistic/max-len -- feels unnatural to break it */}
                                     {`${neuroSanServerStatus.httpStatus} (${httpStatus[neuroSanServerStatus.httpStatus] ?? "Unknown status"})`}
                                 </Typography>
                             }

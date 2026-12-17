@@ -14,11 +14,10 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-import {postJsonRequest} from "./common/JsonRequest"
-import BRANDING_SUGGESTER_NETWORK from "./networks/branding_suggester.json"
-import {queryNeuroSanInBrowser} from "./NeuroSanBrowser/Query"
 import {getApiKey, useSettingsStore} from "../../state/Settings"
 import {BrandingSuggestions} from "../Types/Branding"
+import BRANDING_SUGGESTER_NETWORK from "./networks/branding_suggester.json"
+import {queryNeuroSanInBrowser} from "./NeuroSanBrowser/Query"
 
 // Name the branding suggester network runs under in the in-browser neuro-san package
 const BRANDING_SUGGESTER_NAME = "branding_suggester"
@@ -27,13 +26,14 @@ const BRANDING_SUGGESTER_NAME = "branding_suggester"
  * Get LLM suggestions for branding colors and an icon based on the company name. This is used to customize the UI
  * colors to match the user's company branding.
  *
- * @note If the user has saved their own OpenAI API key, the suggestions come from an agent network run in the browser
- * by the neuro-san package. Otherwise they come from the server.
+ * @note The suggestions come from an agent network run in the browser by the neuro-san package, which needs the user's
+ * own OpenAI API key.
  *
  * @param company The name of the company to get branding suggestions for.
- * @returns A promise that resolves to the suggested branding colors and icon.
+ * @returns A promise that resolves to the suggested branding colors and icon, or null if the user has not saved an
+ * OpenAI API key.
  */
-export const getBrandingSuggestions = async (company: string): Promise<BrandingSuggestions> => {
+export const getBrandingSuggestions = async (company: string): Promise<BrandingSuggestions | null> => {
     const openAiApiKey = getApiKey(useSettingsStore.getState().settings.apiKeys, "OpenAI")
 
     return openAiApiKey
@@ -43,5 +43,5 @@ export const getBrandingSuggestions = async (company: string): Promise<BrandingS
               {company},
               openAiApiKey
           )
-        : postJsonRequest<BrandingSuggestions>("/api/branding", {company})
+        : null
 }

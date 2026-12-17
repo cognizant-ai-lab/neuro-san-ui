@@ -22,6 +22,7 @@ import {
     glassSurface,
     gradientBorder,
     SHEEN_DARK,
+    SHEEN_GLOBAL_STYLES,
     SHEEN_LIGHT,
     SHEEN_RADIUS_SURFACE,
     spinningBorder,
@@ -45,6 +46,18 @@ describe("sheen helpers", () => {
         expect(border["&::before"].borderRadius).toBe("8px")
         expect(border["&::before"].padding).toBe("3px")
         expect(border["&::before"].opacity).toBe(0.2)
+    })
+
+    it.each(["sheenSpin", "sheenShimmer", "sheenRise"])("defines the %s keyframes globally", (keyframesName) => {
+        expect(SHEEN_GLOBAL_STYLES).toHaveProperty([`@keyframes ${keyframesName}`])
+    })
+
+    it("registers --sheen-angle as an animatable angle", () => {
+        expect(SHEEN_GLOBAL_STYLES["@property --sheen-angle"]).toEqual({
+            syntax: '"<angle>"',
+            initialValue: "0deg",
+            inherits: "false",
+        })
     })
 
     it("spinningBorder animates the border", () => {
