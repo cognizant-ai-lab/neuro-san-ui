@@ -32,8 +32,13 @@ type DeepPartial<T> = {
     [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P]
 }
 
-// "LLM Router" is an LLM router that uses the OpenAI API format, such as LiteLLM or OpenRouter
-export const LLM_PROVIDERS = ["OpenAI", "Anthropic", "Google", "LLM Router"] as const
+export const LLM_PROVIDERS = [
+    "OpenAI",
+    "Anthropic",
+    "Google",
+    // An LLM router that uses the OpenAI API format, such as LiteLLM or OpenRouter
+    "LLM Router",
+] as const
 
 export type LLMProvider = (typeof LLM_PROVIDERS)[number]
 
@@ -118,15 +123,20 @@ export const LLM_PROVIDER_API_KEY_FIELD = {
     OpenAI: "openai_api_key",
     Anthropic: "anthropic_api_key",
     Google: "google_api_key",
-    // The router and OpenAI keys both go in `openai_api_key`, and a request to neuro-san can only have one, so only
-    // let the user save one of them.
+    // The router and OpenAI keys both go in `openai_api_key`, and a request to neuro-san can only have one, so when
+    // both are saved we send the OpenAI key.
     "LLM Router": "openai_api_key",
 } as const satisfies Record<LLMProvider, string>
 
-// The sly_data field each LLM provider's base URL is sent in. Only the LLM Router has one right now.
-export const LLM_PROVIDER_ENDPOINT_FIELD: Partial<Record<LLMProvider, string>> = {
-    "LLM Router": "openai_api_base",
-}
+// The sly_data field the LLM Router's base URL is sent in, so neuro-san sends the router key to the router, not OpenAI
+export const LLM_ROUTER_BASE_URL_FIELD = "openai_api_base"
+
+/**
+ * Whether a provider is the LLM Router, whose key is saved, tested and sent with a base URL.
+ * @param provider The LLM provider to check
+ * @returns True for the LLM Router
+ */
+export const isLlmRouter = (provider: LLMProvider): boolean => provider === "LLM Router"
 
 /**
  * Default settings, used on first load and on reset
@@ -249,11 +259,6 @@ export const getApiKey = (apiKeys: ApiKeys, provider: LLMProvider) => {
 
     return isApiKeyValid(entry) ? entry.value : undefined
 }
-
-/**
- * Returns the saved endpoint URL for a provider, or "" if none is saved.
- */
-export const getEndpoint = (apiEndpoints: ApiEndpoints, provider: LLMProvider): string => apiEndpoints[provider] ?? ""
 
 /**
  * The hook that lets apps use the store

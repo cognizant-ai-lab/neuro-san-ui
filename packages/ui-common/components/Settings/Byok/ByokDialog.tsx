@@ -52,7 +52,6 @@ export const ByokDialog: FC<ByokDialogProps> = ({id, isOpen = true, onClose, sup
         activeConfigs,
         apiEndpoints,
         apiKeys,
-        getKeyConflict,
         handleClose,
         handleDiscard,
         handleEndpointChange,
@@ -93,7 +92,6 @@ export const ByokDialog: FC<ByokDialogProps> = ({id, isOpen = true, onClose, sup
                     apiEndpoints={apiEndpoints}
                     apiKeys={apiKeys}
                     configs={activeConfigs}
-                    getKeyConflict={getKeyConflict}
                     id={id}
                     keyFailures={keyFailures}
                     onEndpointChange={handleEndpointChange}

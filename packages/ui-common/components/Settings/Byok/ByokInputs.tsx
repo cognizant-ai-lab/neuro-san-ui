@@ -18,10 +18,10 @@ import Box from "@mui/material/Box"
 import {FC} from "react"
 
 import {KeyValidationFailure} from "../../../controller/llm/Providers"
-import {getApiKey, getEndpoint, LLMProvider} from "../../../state/Settings"
-import {ApiKeyErrorBanner, ApiKeyFailure} from "../ApiKeyErrorBanner"
-import {ApiKeyInput} from "../ApiKeyInput"
-import {ApiEndpointsMap, ApiKeysMap, ByokProviderItem, PersistKey, UseByokKeyManagerReturn} from "./useByokKeyManager"
+import {getApiKey, LLMProvider} from "../../../state/Settings"
+import {ByokErrorBanner, ByokKeyFailure} from "./ByokErrorBanner"
+import {ByokKeyInput} from "./ByokKeyInput"
+import {ApiEndpointsMap, ApiKeysMap, ByokProviderItem, PersistKey} from "./useByokKeyManager"
 
 export interface ByokInputsProps {
     /** Persisted endpoint URLs to display in inputs. */
@@ -30,12 +30,10 @@ export interface ByokInputsProps {
     readonly apiKeys: ApiKeysMap | undefined
     /** Active provider input configurations. */
     readonly configs: readonly ByokProviderItem[]
-    /** Returns the other provider whose key can't be saved alongside a provider's key, if any. */
-    readonly getKeyConflict: UseByokKeyManagerReturn["getKeyConflict"]
     /** Base ID for DOM and testing references. */
     readonly id: string
     /** Current test failures to display in error banner. */
-    readonly keyFailures: readonly ApiKeyFailure[]
+    readonly keyFailures: readonly ByokKeyFailure[]
     /** Callback when an endpoint URL input value changes. */
     readonly onEndpointChange: (vendor: LLMProvider, value: string) => void
     /** Callback when a key validation test produces a result. */
@@ -53,7 +51,6 @@ export interface ByokInputsProps {
  * @param props.apiEndpoints Persisted endpoint URLs
  * @param props.apiKeys Persisted API keys map
  * @param props.configs Provider configurations to render
- * @param props.getKeyConflict Returns the provider whose key conflicts with a provider's key
  * @param props.id Base ID for DOM references
  * @param props.keyFailures Active key validation failures
  * @param props.onEndpointChange Handler when endpoint URL input text changes
@@ -66,7 +63,6 @@ export const ByokInputs: FC<ByokInputsProps> = ({
     apiEndpoints,
     apiKeys,
     configs,
-    getKeyConflict,
     id,
     keyFailures,
     onEndpointChange,
@@ -75,28 +71,18 @@ export const ByokInputs: FC<ByokInputsProps> = ({
     onValueChange,
 }) => (
     <>
-        <ApiKeyErrorBanner
+        <ByokErrorBanner
             failures={keyFailures}
             id={`${id}-api-key-error-banner`}
         />
         <Box sx={{display: "flex", flexDirection: "column", alignItems: "center", gap: 1.5, mt: 1, width: "100%"}}>
             {configs.map(
-                ({
-                    checkmark,
-                    endpointHelperText,
-                    hasEndpoint,
-                    idSuffix,
-                    logo,
-                    onTest,
-                    placeholder,
-                    tooltip,
-                    vendor,
-                }) => (
-                    <ApiKeyInput
+                ({checkmark, endpointTooltip, hasEndpoint, idSuffix, logo, onTest, placeholder, tooltip, vendor}) => (
+                    <ByokKeyInput
                         checkmark={checkmark}
-                        conflict={getKeyConflict(vendor)}
-                        endpointHelperText={endpointHelperText}
+                        endpointTooltip={endpointTooltip}
                         forgetKey={() => onPersistKey(vendor, "", "", checkmark, 0)}
+                        hasEndpoint={hasEndpoint}
                         id={`${id}-${idSuffix}`}
                         key={`${id}-${idSuffix}`}
                         logo={logo}
@@ -110,8 +96,8 @@ export const ByokInputs: FC<ByokInputsProps> = ({
                         onSave={(key, endpoint) => onPersistKey(vendor, key, endpoint, checkmark, Date.now())}
                         onTest={onTest}
                         onValueChange={onValueChange}
-                        persistedEndpoint={hasEndpoint ? getEndpoint(apiEndpoints, vendor) : undefined}
-                        persistedValue={getApiKey(apiKeys, vendor)}
+                        savedEndpoint={apiEndpoints[vendor]}
+                        savedKey={getApiKey(apiKeys, vendor)}
                         placeholder={placeholder}
                         tooltip={tooltip}
                         vendor={vendor}

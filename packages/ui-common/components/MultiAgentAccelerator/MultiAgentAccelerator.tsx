@@ -38,15 +38,7 @@ import {AgentInfo, ConnectivityInfo, ConnectivityResponse} from "../../generated
 import {AnnouncementId, useAnnouncementsStore} from "../../state/Announcements"
 import {useAgentChatHistoryStore} from "../../state/ChatHistory"
 import {usePublishStore} from "../../state/Publish"
-import {
-    getApiKey,
-    getEndpoint,
-    LLM_PROVIDER_API_KEY_FIELD,
-    LLM_PROVIDER_ENDPOINT_FIELD,
-    LLM_PROVIDERS,
-    LLMProvider,
-    useSettingsStore,
-} from "../../state/Settings"
+import {LLMProvider, useSettingsStore} from "../../state/Settings"
 import {TemporaryNetwork, useTempNetworksStore} from "../../state/TemporaryNetworks"
 import {TourPromptState, useTourStore} from "../../state/Tour"
 import {
@@ -62,7 +54,6 @@ import {
     spinningBorder,
 } from "../../Theme/sheen"
 import {toDisplayName} from "../../utils/AgentName"
-import {getLlmConfigFields} from "../../utils/SlyDataSchema"
 import {getZIndex} from "../../utils/zIndexLayers"
 import {ChatCommon, ChatCommonHandle} from "../AgentChat/ChatCommon/ChatCommon"
 import {LlmChatButton} from "../AgentChat/Common/LlmChatButton"
@@ -72,6 +63,7 @@ import {ConfirmationModal, StyledButton} from "../Common/ConfirmationModal"
 import {MUIAlert} from "../Common/MUIAlert"
 import {MUIDialog} from "../Common/MUIDialog"
 import {closeNotification, NotificationType, sendNotification} from "../Common/notification"
+import {buildLlmConfig, getSupportedLlmProviders, isMissingApiKey} from "../Settings/Byok/ByokLlmConfig"
 import {AgentConversation, extractConversations} from "./AgentConversations"
 import {getUpdatedAgentCounts} from "./AgentCounts"
 import {AgentFlow, CanvasSafeArea} from "./AgentFlow/AgentFlow"
@@ -122,30 +114,6 @@ const DEFAULT_TOP_OFFSET = 76
 
 // Treat panels at (or within rounding of) 0% as collapsed
 const isCollapsedSize = (size: PanelSize) => size.asPercentage < 0.5
-
-/**
- * Given a SlyData schema, returns the set of LLM providers that are supported by the agent network.
- * @param slyDataSchema The network's sly_data_schema, if any. Its `llm_config` property lists the BYOK fields.
- * @returns A Set of LLM providers for which BYOK keys are supported by the current network. Empty if none.
- * @note Semantics are "oneOf": a key must be supplied for at least one of the named providers. A provider with an
- * endpoint URL, like an LLM router, is only supported when the network accepts both its key and its URL.
- */
-const getSupportedLlmProviders = (slyDataSchema: unknown): ReadonlySet<LLMProvider> => {
-    // The llm_config fields the network takes, like ["openai_api_key", "openai_api_base", "anthropic_api_key"]
-    const fields = getLlmConfigFields(slyDataSchema)
-
-    return new Set(
-        LLM_PROVIDERS.filter((provider) => {
-            const endpointField = LLM_PROVIDER_ENDPOINT_FIELD[provider]
-            // The network takes the provider's key, and its base URL if it has one. Without the base URL, neuro-san
-            // would send a router key to OpenAI.
-            return (
-                fields.includes(LLM_PROVIDER_API_KEY_FIELD[provider]) &&
-                (!endpointField || fields.includes(endpointField))
-            )
-        })
-    )
-}
 
 /**
  * Main Multi-Agent Accelerator component that contains the sidebar, agent flow, and chat components.
@@ -453,40 +421,18 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     const baseExtraSlyData = buildExtraSlyData()
 
     // Add API keys to extraSlyData if needed, merging with baseExtraSlyData if it exists
-    const extraSlyData: Record<string, unknown> | undefined = useMemo(() => {
-        /**
-         * Builds the API keys object to be sent as extraSlyData with each request, based on the LLM providers required
-         * by the currently selected network. Only includes keys for providers that are required, plus the endpoint URL
-         * for providers that have one, like an LLM router.
-         */
-        const apiKeysSlyData = {
-            // For example {openai_api_key: "<router key>", openai_api_base: "<router URL>"}
-            llm_config: Object.fromEntries(
-                [...supportedByokProviders].flatMap((provider): [string, string][] => {
-                    // Skip providers the user hasn't saved a key for
-                    const key = getApiKey(apiKeys, provider)
-                    if (!key) {
-                        return []
-                    }
-                    const endpointField = LLM_PROVIDER_ENDPOINT_FIELD[provider]
-                    const endpoint = getEndpoint(apiEndpoints, provider)
-                    const entries: [string, string][] = [[LLM_PROVIDER_API_KEY_FIELD[provider], key]]
-                    // Send the router's base URL with its key, so neuro-san sends the key to the router, not OpenAI
-                    if (endpointField && endpoint) {
-                        entries.push([endpointField, endpoint])
-                    }
-                    return entries
-                })
-            ),
-        }
-
-        return anyApiKeysRequired || baseExtraSlyData
-            ? {
-                  ...baseExtraSlyData,
-                  ...(anyApiKeysRequired ? apiKeysSlyData : {}),
-              }
-            : undefined
-    }, [anyApiKeysRequired, apiEndpoints, apiKeys, baseExtraSlyData, supportedByokProviders])
+    const extraSlyData: Record<string, unknown> | undefined = useMemo(
+        () =>
+            anyApiKeysRequired || baseExtraSlyData
+                ? {
+                      ...baseExtraSlyData,
+                      ...(anyApiKeysRequired
+                          ? {llm_config: buildLlmConfig(supportedByokProviders, apiKeys, apiEndpoints)}
+                          : {}),
+                  }
+                : undefined,
+        [anyApiKeysRequired, apiEndpoints, apiKeys, baseExtraSlyData, supportedByokProviders]
+    )
 
     // Handle external stop button click - stops streaming and exits zen mode
     const handleExternalStop = useCallback(() => {
@@ -891,13 +837,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         }
     }, [tourRequested, selectedNetwork, agentsInNetwork, networks, controls, setTourStatus])
 
-    const getMissingApiKeys = (): ReadonlySet<LLMProvider> => {
-        // Calculate intersection of what we have (apiKeys) and what is required (providerKeysRequired)
-        const intersection = new Set([...supportedByokProviders].filter((provider) => getApiKey(apiKeys, provider)))
-        return intersection.size === 0 ? supportedByokProviders : new Set()
-    }
-
-    const hasMissingApiKeys = getMissingApiKeys().size > 0
+    const hasMissingApiKeys = isMissingApiKey(supportedByokProviders, apiKeys)
 
     const getLeftPanel = () => (
         <Panel
@@ -1337,7 +1277,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
             >
                 <Typography sx={{fontSize: "larger"}}>
                     API key(s) required for at least one of these providers:{" "}
-                    <strong>{[...getMissingApiKeys()].join(", ")}</strong>. Please add the required key(s) in
+                    <strong>{[...supportedByokProviders].join(", ")}</strong>. Please add the required key(s) in
                     &quot;Settings&quot; to use this Network.
                 </Typography>
             </MUIAlert>
