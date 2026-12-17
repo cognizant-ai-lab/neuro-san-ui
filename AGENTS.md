@@ -28,13 +28,13 @@ know. Check `node_modules/next/dist/docs/` before relying on Next.js APIs.
 
 **Data flow.** The browser talks directly to a Neuro SAN server for agent work (`controller/agent/Agent.ts`: networks
 list, connectivity, streaming chat, function info). Paths come from the generated `ApiPaths` enum with the agent name
-substituted in. Things that need server-side secrets go through Next.js API routes in `apps/main/pages/api/`. These
-include `userInfo`, the publishing proxy (`publish/[...path].ts`, which adds the bearer token), and the LLM calls for
-icon and branding suggestions when the user hasn't saved an OpenAI key. With a key saved, those suggestions run in the
-browser instead: `controller/agent/NeuroSanBrowser/` runs the agent networks in `controller/agent/networks/` with
-`@cognizant-ai-lab/neuro-san` and the user's key (`IconSuggestions.ts`, `BrandingSuggestions.ts`).
-`pages/api/environment` serves runtime config (Neuro SAN URL, feature flags, publishing server URL, etc.) that
-`_app.tsx` loads into `useEnvironmentStore`.
+substituted in. Things that need server-side secrets go through Next.js API routes in `apps/main/pages/api/`, such as
+`userInfo` and the publishing proxy (`publish/[...path].ts`, which adds the bearer token). Icon and branding
+suggestions run in the browser with the user's saved OpenAI API key: `controller/agent/NeuroSanBrowser/` runs the
+agent networks in `controller/agent/networks/` with `@cognizant-ai-lab/neuro-san` (`IconSuggestions.ts`,
+`BrandingSuggestions.ts`). Without a key there are no new suggestions: icons come only from the cache and branding's
+Apply button is disabled. `pages/api/environment` serves runtime config (Neuro SAN URL, feature flags, publishing
+server URL, etc.) that `_app.tsx` loads into `useEnvironmentStore`.
 
 **State.** Zustand stores in `packages/ui-common/state/`. Most persist to `localStorage` (`Settings`, `Tour`,
 `Announcements`, `TemporaryNetworks`). Chat history uses IndexedDB (`IndexedDBStorage.ts`). API keys (BYOK) are
