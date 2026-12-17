@@ -1036,8 +1036,7 @@ describe("AgentFlow", () => {
             canvas.nodes = []
             renderAgentFlowComponent()
 
-            // Proves the flow has rendered and had a chance to frame
-            await screen.findByRole("button", {name: "Fit View"})
+            await user.click(await screen.findByRole("button", {name: "Fit View"}))
 
             expect(mockSetViewport).not.toHaveBeenCalled()
         })
