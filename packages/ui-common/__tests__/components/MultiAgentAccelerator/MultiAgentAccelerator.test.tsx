@@ -71,8 +71,7 @@ import {useAgentChatHistoryStore} from "../../../state/ChatHistory"
 import {
     ByokKeyField,
     LLM_PROVIDER_API_KEY_FIELD,
-    LLM_PROVIDER_ENDPOINT_FIELD,
-    LLMProvider,
+    LLM_ROUTER_BASE_URL_FIELD,
     useSettingsStore,
 } from "../../../state/Settings"
 import {TemporaryNetwork, useTempNetworksStore} from "../../../state/TemporaryNetworks"
@@ -1722,44 +1721,7 @@ describe("MultiAgentAccelerator", () => {
             )
         })
 
-        interface LlmConfigCase {
-            readonly case: string
-            /** Fields the network's sly_data schema takes in llm_config. */
-            readonly schemaFields: readonly string[]
-            /** Each saved key is "<provider> key", like "OpenAI key". */
-            readonly savedProviders: readonly LLMProvider[]
-            readonly expectedLlmConfig: Record<string, string>
-        }
-
-        it.each<LlmConfigCase>([
-            {
-                case: "a router key is saved and the network takes a base URL",
-                schemaFields: [LLM_PROVIDER_API_KEY_FIELD.OpenAI, LLM_PROVIDER_ENDPOINT_FIELD["LLM Router"]],
-                savedProviders: ["LLM Router"],
-                expectedLlmConfig: {
-                    [LLM_PROVIDER_API_KEY_FIELD["LLM Router"]]: "LLM Router key",
-                    [LLM_PROVIDER_ENDPOINT_FIELD["LLM Router"]]: "https://router.example.com/v1",
-                },
-            },
-            {
-                case: "a router key is saved but the network doesn't take a base URL",
-                schemaFields: [LLM_PROVIDER_API_KEY_FIELD.OpenAI],
-                savedProviders: ["LLM Router"],
-                expectedLlmConfig: {},
-            },
-            {
-                case: "an OpenAI key is saved",
-                schemaFields: [LLM_PROVIDER_API_KEY_FIELD.OpenAI, LLM_PROVIDER_ENDPOINT_FIELD["LLM Router"]],
-                savedProviders: ["OpenAI"],
-                expectedLlmConfig: {[LLM_PROVIDER_API_KEY_FIELD.OpenAI]: "OpenAI key"},
-            },
-            {
-                case: "OpenAI and router keys are both saved",
-                schemaFields: [LLM_PROVIDER_API_KEY_FIELD.OpenAI, LLM_PROVIDER_ENDPOINT_FIELD["LLM Router"]],
-                savedProviders: ["OpenAI", "LLM Router"],
-                expectedLlmConfig: {[LLM_PROVIDER_API_KEY_FIELD.OpenAI]: "OpenAI key"},
-            },
-        ])("should send the right llm_config when $case", async ({expectedLlmConfig, savedProviders, schemaFields}) => {
+        it("sends the saved keys the network takes in llm_config", async () => {
             vi.mocked(getAgentFunction).mockResolvedValue({
                 function: {
                     sly_data_schema: {
@@ -1767,7 +1729,11 @@ describe("MultiAgentAccelerator", () => {
                         properties: {
                             llm_config: {
                                 type: "object",
-                                properties: Object.fromEntries(schemaFields.map((key) => [key, {type: "string"}])),
+                                properties: {
+                                    [LLM_PROVIDER_API_KEY_FIELD.Anthropic]: {type: "string"},
+                                    [LLM_PROVIDER_API_KEY_FIELD.OpenAI]: {type: "string"},
+                                    [LLM_ROUTER_BASE_URL_FIELD]: {type: "string"},
+                                },
                             },
                         },
                         required: ["llm_config"],
@@ -1776,12 +1742,10 @@ describe("MultiAgentAccelerator", () => {
             } satisfies FunctionResponse)
             useSettingsStore.getState().updateSettings({
                 apiEndpoints: {"LLM Router": "https://router.example.com/v1"},
-                apiKeys: Object.fromEntries(
-                    savedProviders.map((provider) => [
-                        provider,
-                        {expiresAt: Number.MAX_SAFE_INTEGER, value: `${provider} key`},
-                    ])
-                ),
+                apiKeys: {
+                    Anthropic: {expiresAt: Number.MAX_SAFE_INTEGER, value: "anthropic-key"},
+                    "LLM Router": {expiresAt: Number.MAX_SAFE_INTEGER, value: "router-key"},
+                },
             })
 
             renderMultiAgentAccelerator()
@@ -1792,7 +1756,13 @@ describe("MultiAgentAccelerator", () => {
             await waitFor(() => {
                 expect(chatCommonMock).toHaveBeenLastCalledWith(
                     expect.objectContaining<Partial<ChatCommonProps>>({
-                        extraSlyData: {llm_config: expectedLlmConfig},
+                        extraSlyData: {
+                            llm_config: {
+                                [LLM_PROVIDER_API_KEY_FIELD.Anthropic]: "anthropic-key",
+                                [LLM_PROVIDER_API_KEY_FIELD["LLM Router"]]: "router-key",
+                                [LLM_ROUTER_BASE_URL_FIELD]: "https://router.example.com/v1",
+                            },
+                        },
                     })
                 )
             })

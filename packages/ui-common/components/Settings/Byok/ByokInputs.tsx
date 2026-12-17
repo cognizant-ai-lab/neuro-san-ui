@@ -19,8 +19,8 @@ import {FC} from "react"
 
 import {KeyValidationFailure} from "../../../controller/llm/Providers"
 import {getApiKey, LLMProvider} from "../../../state/Settings"
-import {ApiKeyErrorBanner, ApiKeyFailure} from "../ApiKeyErrorBanner"
-import {ApiKeyInput} from "../ApiKeyInput"
+import {ByokErrorBanner, ByokKeyFailure} from "./ByokErrorBanner"
+import {ByokKeyInput} from "./ByokKeyInput"
 import {ApiEndpointsMap, ApiKeysMap, ByokProviderItem, PersistKey} from "./useByokKeyManager"
 
 export interface ByokInputsProps {
@@ -33,7 +33,7 @@ export interface ByokInputsProps {
     /** Base ID for DOM and testing references. */
     readonly id: string
     /** Current test failures to display in error banner. */
-    readonly keyFailures: readonly ApiKeyFailure[]
+    readonly keyFailures: readonly ByokKeyFailure[]
     /** Callback when an endpoint URL input value changes. */
     readonly onEndpointChange: (vendor: LLMProvider, value: string) => void
     /** Callback when a key validation test produces a result. */
@@ -71,14 +71,14 @@ export const ByokInputs: FC<ByokInputsProps> = ({
     onValueChange,
 }) => (
     <>
-        <ApiKeyErrorBanner
+        <ByokErrorBanner
             failures={keyFailures}
             id={`${id}-api-key-error-banner`}
         />
         <Box sx={{display: "flex", flexDirection: "column", alignItems: "center", gap: 1.5, mt: 1, width: "100%"}}>
             {configs.map(
                 ({checkmark, endpointTooltip, hasEndpoint, idSuffix, logo, onTest, placeholder, tooltip, vendor}) => (
-                    <ApiKeyInput
+                    <ByokKeyInput
                         checkmark={checkmark}
                         endpointTooltip={endpointTooltip}
                         forgetKey={() => onPersistKey(vendor, "", "", checkmark, 0)}
@@ -96,8 +96,8 @@ export const ByokInputs: FC<ByokInputsProps> = ({
                         onSave={(key, endpoint) => onPersistKey(vendor, key, endpoint, checkmark, Date.now())}
                         onTest={onTest}
                         onValueChange={onValueChange}
-                        persistedEndpoint={apiEndpoints[vendor]}
-                        persistedValue={getApiKey(apiKeys, vendor)}
+                        savedEndpoint={apiEndpoints[vendor]}
+                        savedKey={getApiKey(apiKeys, vendor)}
                         placeholder={placeholder}
                         tooltip={tooltip}
                         vendor={vendor}

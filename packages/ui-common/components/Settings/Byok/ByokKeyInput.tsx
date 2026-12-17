@@ -11,17 +11,17 @@ import TextField from "@mui/material/TextField"
 import Tooltip from "@mui/material/Tooltip"
 import {ComponentType, FC, ChangeEvent as ReactChangeEvent, ReactNode, useEffect, useRef, useState} from "react"
 
-import {isKeyValidationFailure, KeyValidationFailure, KeyValidationResult} from "../../controller/llm/Providers"
-import {LLMProvider} from "../../state/Settings"
-import {ConfirmationModal} from "../Common/ConfirmationModal"
-import {StatusLight} from "../Common/StatusLight"
-import {FadingCheckmark, useCheckmarkFade} from "./FadingCheckmark"
-import InfoTip from "./InfoTip"
+import {isKeyValidationFailure, KeyValidationFailure, KeyValidationResult} from "../../../controller/llm/Providers"
+import {LLMProvider} from "../../../state/Settings"
+import {ConfirmationModal} from "../../Common/ConfirmationModal"
+import {StatusLight} from "../../Common/StatusLight"
+import {FadingCheckmark, useCheckmarkFade} from "../FadingCheckmark"
+import InfoTip from "../InfoTip"
 
 /** A logo image URL, or an icon component. */
 export type ProviderLogo = string | ComponentType<SvgIconProps>
 
-interface ApiKeyInputProps {
+interface ByokKeyInputProps {
     /** Checkmark shown after the key is saved. */
     readonly checkmark: ReturnType<typeof useCheckmarkFade>
     readonly forgetKey: () => void
@@ -37,8 +37,8 @@ interface ApiKeyInputProps {
     readonly onTest: (key: string, endpoint: string) => Promise<KeyValidationResult>
     readonly onValueChange?: (vendor: LLMProvider, value: string) => void
     /** Saved endpoint URL, if any. */
-    readonly persistedEndpoint?: string
-    readonly persistedValue: string
+    readonly savedEndpoint?: string
+    readonly savedKey: string
     readonly placeholder: string
     /** Help shown in the info icon at the end of the key line. */
     readonly tooltip: ReactNode
@@ -52,7 +52,7 @@ interface ApiKeyInputProps {
  * For vendors with `hasEndpoint`, like an LLM router, it also takes the endpoint URL that the key is tested and
  * saved with.
  */
-export const ApiKeyInput: FC<ApiKeyInputProps> = ({
+export const ByokKeyInput: FC<ByokKeyInputProps> = ({
     checkmark,
     endpointTooltip,
     forgetKey,
@@ -65,16 +65,16 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
     onSaveUnverified,
     onTest,
     onValueChange,
-    persistedEndpoint,
-    persistedValue,
+    savedEndpoint,
+    savedKey,
     placeholder,
     tooltip,
     vendor,
 }) => {
     // Edits and unmounts invalidate a pending test, even if the same key is entered again.
     const ignoreTestResultRef = useRef(false)
-    const [inputValue, setInputValue] = useState<string>(persistedValue ?? "")
-    const [endpointValue, setEndpointValue] = useState<string>(persistedEndpoint ?? "")
+    const [inputValue, setInputValue] = useState<string>(savedKey ?? "")
+    const [endpointValue, setEndpointValue] = useState<string>(savedEndpoint ?? "")
     const [keyValidated, setKeyValidated] = useState<null | boolean>(null)
     const [isValidating, setIsValidating] = useState<boolean>(false)
     const [confirmationDialogOpen, setConfirmationDialogOpen] = useState<boolean>(false)
@@ -130,24 +130,24 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
         }
     }
 
-    const isModified = inputValue !== persistedValue || endpointValue !== (persistedEndpoint ?? "")
+    const isModified = inputValue !== savedKey || endpointValue !== (savedEndpoint ?? "")
     // Test and Save need a changed key, and the endpoint URL too for vendors that have one
     const enableActions = Boolean(inputValue) && isModified && !isValidating && (!hasEndpoint || Boolean(endpointValue))
 
-    // Sync with persisted value changes - if the persisted values change from outside
+    // Sync with saved value changes - if the saved values change from outside
     useEffect(() => {
-        setInputValue(persistedValue ?? "")
-        setEndpointValue(persistedEndpoint ?? "")
+        setInputValue(savedKey ?? "")
+        setEndpointValue(savedEndpoint ?? "")
         setKeyValidated(null)
         onResultChange?.(vendor, null)
-        onValueChange?.(vendor, persistedValue ?? "")
+        onValueChange?.(vendor, savedKey ?? "")
         if (hasEndpoint) {
-            onEndpointChange?.(vendor, persistedEndpoint)
+            onEndpointChange?.(vendor, savedEndpoint)
         }
         return () => {
             ignoreTestResultRef.current = true
         }
-    }, [hasEndpoint, persistedEndpoint, persistedValue, vendor, onEndpointChange, onResultChange, onValueChange])
+    }, [hasEndpoint, savedEndpoint, savedKey, vendor, onEndpointChange, onResultChange, onValueChange])
 
     const handleClearInput = () => {
         ignoreTestResultRef.current = true
@@ -291,7 +291,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                     onClick={() => setConfirmationDialogOpen(true)}
                     size="small"
                     variant="contained"
-                    disabled={!persistedValue || isValidating}
+                    disabled={!savedKey || isValidating}
                 >
                     Forget
                 </Button>

@@ -128,10 +128,15 @@ export const LLM_PROVIDER_API_KEY_FIELD = {
     "LLM Router": "openai_api_key",
 } as const satisfies Record<LLMProvider, string>
 
-// The sly_data field each LLM provider's base URL is sent in. Only the LLM Router has one right now.
-export const LLM_PROVIDER_ENDPOINT_FIELD: Partial<Record<LLMProvider, string>> = {
-    "LLM Router": "openai_api_base",
-}
+// The sly_data field the LLM Router's base URL is sent in, so neuro-san sends the router key to the router, not OpenAI
+export const LLM_ROUTER_BASE_URL_FIELD = "openai_api_base"
+
+/**
+ * Whether a provider is the LLM Router, whose key is saved, tested and sent with a base URL.
+ * @param provider The LLM provider to check
+ * @returns True for the LLM Router
+ */
+export const isLlmRouter = (provider: LLMProvider): boolean => provider === "LLM Router"
 
 /**
  * Default settings, used on first load and on reset

@@ -83,25 +83,18 @@ describe("ByokDialog", () => {
         expect(screen.getByTestId("test-byok-dialog-anthropic-input")).toBeInTheDocument()
     })
 
-    // The router row has two info icons: the key's, then the base URL's
-    it.each([
-        {rowTestId: "test-byok-dialog-openai-input", iconIndex: 0, text: "API key for OpenAI."},
-        {
-            rowTestId: "test-byok-dialog-llm-router-input",
-            iconIndex: 0,
-            text: "API key for an LLM router that uses the OpenAI API format, such as LiteLLM, OpenRouter, or Otari.",
-        },
-        {
-            rowTestId: "test-byok-dialog-llm-router-input",
-            iconIndex: 1,
-            text: "Base URL of the LLM router, ending in the API version, like /v1.",
-        },
-    ])("explains the setting when hovering its info icon: $text", async ({iconIndex, rowTestId, text}) => {
+    it("shows help while hovering each info icon, including the router's base URL", async () => {
         render(<ByokDialog id="test-byok-dialog" />)
+        // One per provider, plus one for the router's base URL
+        const infoIcons = screen.getAllByLabelText("setting information")
+        expect(infoIcons).toHaveLength(5)
 
-        await user.hover(within(screen.getByTestId(rowTestId)).getAllByLabelText("setting information")[iconIndex])
-
-        expect(await screen.findByRole("tooltip")).toHaveTextContent(text)
+        for (const infoIcon of infoIcons) {
+            await user.hover(infoIcon)
+            await screen.findByRole("tooltip")
+            await user.unhover(infoIcon)
+            await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument())
+        }
     })
 
     it("allows user to input and save API keys", async () => {

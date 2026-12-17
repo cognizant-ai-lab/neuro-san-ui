@@ -26,17 +26,11 @@ import {
     KeyValidationFailure,
     KeyValidationResult,
 } from "../../../controller/llm/Providers"
-import {
-    API_KEYS_TTL_MS,
-    getApiKey,
-    LLM_PROVIDER_ENDPOINT_FIELD,
-    LLMProvider,
-    useSettingsStore,
-} from "../../../state/Settings"
+import {API_KEYS_TTL_MS, getApiKey, isLlmRouter, LLMProvider, useSettingsStore} from "../../../state/Settings"
 import {isDarkMode} from "../../../Theme/Theme"
-import {ApiKeyFailure} from "../ApiKeyErrorBanner"
-import {ProviderLogo} from "../ApiKeyInput"
 import {useCheckmarkFade} from "../FadingCheckmark"
+import {ByokKeyFailure} from "./ByokErrorBanner"
+import {ProviderLogo} from "./ByokKeyInput"
 
 type CheckmarkFade = ReturnType<typeof useCheckmarkFade>
 export type ApiKeysMap = Parameters<typeof getApiKey>[0]
@@ -53,8 +47,6 @@ export type PersistKey = (
     now: number,
     allowUnverified?: boolean
 ) => Promise<boolean>
-
-const hasEndpoint = (vendor: LLMProvider): boolean => LLM_PROVIDER_ENDPOINT_FIELD[vendor] !== undefined
 
 interface LLMProviderDefinition {
     readonly endpointTooltip?: string
@@ -151,7 +143,7 @@ export interface UseByokKeyManagerReturn {
     /** Handler for updating draft key values when inputs change. */
     readonly handleValueChange: (vendor: LLMProvider, value: string) => void
     /** Current validation failures for active providers. */
-    readonly keyFailures: readonly ApiKeyFailure[]
+    readonly keyFailures: readonly ByokKeyFailure[]
     /** Persists a single API key, and its endpoint URL, to settings store. */
     readonly persistKey: PersistKey
     /** Whether the unsaved changes confirmation modal is currently visible. */
@@ -179,7 +171,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
     const apiEndpoints = useSettingsStore((state) => state.settings.apiEndpoints)
     const updateSettings = useSettingsStore((state) => state.updateSettings)
 
-    const [keyTestResults, setKeyTestResults] = useState<Partial<Record<LLMProvider, ApiKeyFailure | null>>>({})
+    const [keyTestResults, setKeyTestResults] = useState<Partial<Record<LLMProvider, ByokKeyFailure | null>>>({})
     const currentDraftsRef = useRef<Record<string, string>>({})
     const currentEndpointDraftsRef = useRef<Record<string, string>>({})
     const savingKeysRef = useRef(
@@ -216,7 +208,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
             PROVIDER_DEFINITIONS.map((def) => ({
                 checkmark: checkmarks[def.vendor],
                 endpointTooltip: def.endpointTooltip,
-                hasEndpoint: hasEndpoint(def.vendor),
+                hasEndpoint: isLlmRouter(def.vendor),
                 idSuffix: def.idSuffix,
                 logo: def.getLogo(darkMode),
                 onTest: def.onTest,
@@ -234,14 +226,14 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
 
     const persistKey: PersistKey = useCallback(
         async (vendor, key, endpoint, checkmark, now, allowUnverified = false) => {
-            // A key for a provider with an endpoint URL, like an LLM router, is never tested or saved without its URL
-            if (key && hasEndpoint(vendor) && !endpoint) {
+            // A router key is never tested or saved without its URL
+            if (key && isLlmRouter(vendor) && !endpoint) {
                 return false
             }
             const id = Symbol("BYOK save")
             const isCurrentDraft = () =>
                 currentDraftsRef.current[vendor] === key &&
-                (!hasEndpoint(vendor) || currentEndpointDraftsRef.current[vendor] === endpoint)
+                (!isLlmRouter(vendor) || currentEndpointDraftsRef.current[vendor] === endpoint)
             const save = async (): Promise<boolean> => {
                 if (key && !allowUnverified) {
                     const result = await PROVIDER_DEFINITIONS.find((def) => def.vendor === vendor).onTest(key, endpoint)
@@ -265,7 +257,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
                         },
                     },
                     // Forgetting a key keeps its endpoint URL, like other settings
-                    ...(key && hasEndpoint(vendor) ? {apiEndpoints: {[vendor]: endpoint}} : {}),
+                    ...(key && isLlmRouter(vendor) ? {apiEndpoints: {[vendor]: endpoint}} : {}),
                 })
                 const {[vendor]: _savedDraft, ...remainingDrafts} = currentDraftsRef.current
                 currentDraftsRef.current = remainingDrafts
@@ -328,7 +320,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
         }))
     }, [])
 
-    const keyFailures: readonly ApiKeyFailure[] = useMemo(
+    const keyFailures: readonly ByokKeyFailure[] = useMemo(
         () =>
             activeConfigs.flatMap(({vendor}) => {
                 const failure = keyTestResults[vendor]
@@ -345,7 +337,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
                 const keyChanged = key !== undefined && key !== (getApiKey(apiKeys, vendor) ?? "")
                 // An endpoint URL is only saved with a key
                 const endpointChanged =
-                    hasEndpoint(vendor) &&
+                    isLlmRouter(vendor) &&
                     Boolean(key) &&
                     endpoint !== undefined &&
                     endpoint !== (apiEndpoints[vendor] ?? "")
@@ -397,7 +389,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
             activeConfigs.every(
                 ({vendor}) =>
                     isSaved(currentDraftsRef.current[vendor], getApiKey(settings.apiKeys, vendor) ?? "") &&
-                    (!hasEndpoint(vendor) ||
+                    (!isLlmRouter(vendor) ||
                         !getApiKey(settings.apiKeys, vendor) ||
                         isSaved(currentEndpointDraftsRef.current[vendor], settings.apiEndpoints[vendor]))
             )
