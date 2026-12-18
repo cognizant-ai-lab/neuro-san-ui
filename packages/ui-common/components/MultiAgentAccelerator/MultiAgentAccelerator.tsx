@@ -38,7 +38,15 @@ import {AgentInfo, ConnectivityInfo, ConnectivityResponse} from "../../generated
 import {AnnouncementId, useAnnouncementsStore} from "../../state/Announcements"
 import {useAgentChatHistoryStore} from "../../state/ChatHistory"
 import {usePublishStore} from "../../state/Publish"
-import {ByokKeyField, getApiKey, LLM_PROVIDER_API_KEY_FIELD, LLMProvider, useSettingsStore} from "../../state/Settings"
+import {
+    getApiKey,
+    getEndpoint,
+    LLM_PROVIDER_API_KEY_FIELD,
+    LLM_PROVIDER_ENDPOINT_FIELD,
+    LLM_PROVIDERS,
+    LLMProvider,
+    useSettingsStore,
+} from "../../state/Settings"
 import {TemporaryNetwork, useTempNetworksStore} from "../../state/TemporaryNetworks"
 import {TourPromptState, useTourStore} from "../../state/Tour"
 import {
@@ -54,6 +62,7 @@ import {
     spinningBorder,
 } from "../../Theme/sheen"
 import {toDisplayName} from "../../utils/AgentName"
+import {getLlmConfigFields} from "../../utils/SlyDataSchema"
 import {getZIndex} from "../../utils/zIndexLayers"
 import {ChatCommon, ChatCommonHandle} from "../AgentChat/ChatCommon/ChatCommon"
 import {LlmChatButton} from "../AgentChat/Common/LlmChatButton"
@@ -81,7 +90,6 @@ import {
 } from "./const"
 import {NeuroSanStudioCallout} from "./NeuroSanStudioCallout"
 import {PanelSeparator, SEPARATOR_HIT_WIDTH} from "./PanelSeparator"
-import {BYOK} from "./Schema/SlyData"
 import {Sidebar} from "./Sidebar/Sidebar"
 import {
     extractTemporaryNetworksFromMessage,
@@ -116,32 +124,27 @@ const DEFAULT_TOP_OFFSET = 76
 const isCollapsedSize = (size: PanelSize) => size.asPercentage < 0.5
 
 /**
- * Maps an API key name to the corresponding LLM provider
- */
-const API_KEY_TO_PROVIDER = {
-    openai_api_key: "OpenAI",
-    anthropic_api_key: "Anthropic",
-    google_api_key: "Google",
-} as const satisfies Record<ByokKeyField, LLMProvider>
-
-/**
  * Given a SlyData schema, returns the set of LLM providers that are supported by the agent network.
- * @param agentLlmConfig The `llm_config` property of the SlyData schema, if any.
+ * @param slyDataSchema The network's sly_data_schema, if any. Its `llm_config` property lists the BYOK fields.
  * @returns A Set of LLM providers for which BYOK keys are supported by the current network. Empty if none.
- * @note Semantics are "oneOf": a key must be supplied for at least one of the named providers
+ * @note Semantics are "oneOf": a key must be supplied for at least one of the named providers. A provider with an
+ * endpoint URL, like an LLM router, is only supported when the network accepts both its key and its URL.
  */
-const getSupportedLlmProviders = (agentLlmConfig: unknown): ReadonlySet<LLMProvider> => {
-    const isByokKeyField = (key: string): key is ByokKeyField => Object.hasOwn(API_KEY_TO_PROVIDER, key)
+const getSupportedLlmProviders = (slyDataSchema: unknown): ReadonlySet<LLMProvider> => {
+    // The llm_config fields the network takes, like ["openai_api_key", "openai_api_base", "anthropic_api_key"]
+    const fields = getLlmConfigFields(slyDataSchema)
 
-    const parsedAgentLlmConfig = BYOK.safeParse(agentLlmConfig)
-
-    if (!parsedAgentLlmConfig.success || !parsedAgentLlmConfig.data.required?.includes("llm_config")) {
-        return new Set()
-    }
-
-    const providerKeys = Object.keys(parsedAgentLlmConfig.data.properties?.llm_config?.properties ?? {})
-
-    return new Set(providerKeys.filter(isByokKeyField).map((key) => API_KEY_TO_PROVIDER[key]))
+    return new Set(
+        LLM_PROVIDERS.filter((provider) => {
+            const endpointField = LLM_PROVIDER_ENDPOINT_FIELD[provider]
+            // The network takes the provider's key, and its base URL if it has one. Without the base URL, neuro-san
+            // would send a router key to OpenAI.
+            return (
+                fields.includes(LLM_PROVIDER_API_KEY_FIELD[provider]) &&
+                (!endpointField || fields.includes(endpointField))
+            )
+        })
+    )
 }
 
 /**
@@ -160,6 +163,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     const enableZenMode = useSettingsStore((state) => state.settings.behavior.enableZenMode)
 
     const apiKeys = useSettingsStore((state) => state.settings.apiKeys)
+    const apiEndpoints = useSettingsStore((state) => state.settings.apiEndpoints)
 
     // Display option for agent/network names
     const useNativeNames = useSettingsStore((state) => state.settings.appearance.useNativeNames)
@@ -452,18 +456,27 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     const extraSlyData: Record<string, unknown> | undefined = useMemo(() => {
         /**
          * Builds the API keys object to be sent as extraSlyData with each request, based on the LLM providers required
-         * by the currently selected network. Only includes keys for providers that are required.
+         * by the currently selected network. Only includes keys for providers that are required, plus the endpoint URL
+         * for providers that have one, like an LLM router.
          */
         const apiKeysSlyData = {
+            // For example {openai_api_key: "<router key>", openai_api_base: "<router URL>"}
             llm_config: Object.fromEntries(
-                [...supportedByokProviders]
-                    .map((provider): [ByokKeyField, string | undefined] => [
-                        LLM_PROVIDER_API_KEY_FIELD[provider],
-                        getApiKey(apiKeys, provider),
-                    ])
-                    .filter((entry: [ByokKeyField, string | undefined]): entry is [ByokKeyField, string] =>
-                        Boolean(entry[1])
-                    )
+                [...supportedByokProviders].flatMap((provider): [string, string][] => {
+                    // Skip providers the user hasn't saved a key for
+                    const key = getApiKey(apiKeys, provider)
+                    if (!key) {
+                        return []
+                    }
+                    const endpointField = LLM_PROVIDER_ENDPOINT_FIELD[provider]
+                    const endpoint = getEndpoint(apiEndpoints, provider)
+                    const entries: [string, string][] = [[LLM_PROVIDER_API_KEY_FIELD[provider], key]]
+                    // Send the router's base URL with its key, so neuro-san sends the key to the router, not OpenAI
+                    if (endpointField && endpoint) {
+                        entries.push([endpointField, endpoint])
+                    }
+                    return entries
+                })
             ),
         }
 
@@ -473,7 +486,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
                   ...(anyApiKeysRequired ? apiKeysSlyData : {}),
               }
             : undefined
-    }, [anyApiKeysRequired, apiKeys, baseExtraSlyData, supportedByokProviders])
+    }, [anyApiKeysRequired, apiEndpoints, apiKeys, baseExtraSlyData, supportedByokProviders])
 
     // Handle external stop button click - stops streaming and exits zen mode
     const handleExternalStop = useCallback(() => {

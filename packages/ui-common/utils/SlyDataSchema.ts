@@ -196,3 +196,17 @@ export const buildSlyDataTemplate = (
 
     return merged
 }
+
+/**
+ * Lists the BYOK fields a network accepts in its `llm_config` sly_data key, such as `openai_api_key`.
+ * @param schema The network's sly_data_schema. May be anything.
+ * @returns The `llm_config` field names, or an empty array when the schema doesn't require `llm_config`.
+ */
+export const getLlmConfigFields = (schema: unknown): readonly string[] => {
+    const parsed = SchemaNode.safeParse(schema)
+    if (!parsed.success || !parsed.data.required?.includes("llm_config")) {
+        return []
+    }
+
+    return Object.keys(parsed.data.properties?.["llm_config"]?.properties ?? {})
+}
