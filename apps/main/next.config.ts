@@ -9,6 +9,28 @@ import path from "node:path"
 const __dirname = import.meta.dirname
 /* eslint-enable no-shadow */
 
+// Next.js (Turbopack) inlines a per-page bootstrap script, so inline scripts must be allowed without a hash or nonce.
+// The dev server also needs eval for React debugging and Fast Refresh.
+const contentSecurityPolicy = Object.entries({
+    "default-src": "'self'",
+    "script-src": `'self' 'unsafe-inline' https://www.googletagmanager.com${
+        process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""
+    }`,
+    // Emotion (MUI) injects <style> tags at runtime
+    "style-src": "'self' 'unsafe-inline'",
+    // Chat Markdown, avatars and logos show images from arbitrary hosts
+    "img-src": "'self' data: blob: https:",
+    "font-src": "'self' data:",
+    // The Neuro SAN server URL can be changed in Settings, so any host can be the target
+    "connect-src": "'self' https: http: wss: ws:",
+    "object-src": "'none'",
+    "base-uri": "'self'",
+    "form-action": "'self'",
+    "frame-ancestors": "'self'",
+})
+    .map(([directive, sources]) => `${directive} ${sources}`)
+    .join("; ")
+
 // Extra headers to be returned
 // Gleaned from here: https://nextjs.org/docs/advanced-features/security-headers
 const securityHeaders = [
@@ -30,7 +52,7 @@ const securityHeaders = [
     },
     {
         key: "Content-Security-Policy",
-        value: "",
+        value: contentSecurityPolicy,
     },
 ]
 
