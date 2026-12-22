@@ -43,9 +43,6 @@ export const proxy = (request: NextRequest): NextResponse => {
     const path = request.nextUrl.pathname.slice(NEURO_SAN_DEV_PROXY_PATH.length)
     const target = new URL(`${serverUrl.pathname.replace(/\/$/u, "")}${path}${request.nextUrl.search}`, serverUrl)
 
-    // Shows each forwarded call in the `yarn dev` output. Never log the cookie.
-    console.info(`Neuro SAN dev proxy: ${request.method} ${target.href}`)
-
     const headers = new Headers(request.headers)
     headers.set("cookie", settings.cookie)
 

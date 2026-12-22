@@ -42,21 +42,14 @@ describe("Neuro SAN dev proxy", () => {
         expect(config.matcher).toBe(`${NEURO_SAN_DEV_PROXY_PATH}/:path*`)
     })
 
-    it("forwards the request to the Neuro SAN server with the session cookie and logs it", () => {
-        vi.spyOn(console, "info").mockImplementation(vi.fn())
-
+    it("forwards the request to the Neuro SAN server with the session cookie", () => {
         const response = proxy(makeRequest("/api/v1/list?x=1"))
 
         expect(response.headers.get("x-middleware-rewrite")).toBe("https://neuro-san.example.com/api/v1/list?x=1")
         expect(response.headers.get("x-middleware-request-cookie")).toBe(COOKIE)
-        expect(console.info).toHaveBeenCalledExactlyOnceWith(
-            "Neuro SAN dev proxy: GET https://neuro-san.example.com/api/v1/list?x=1"
-        )
-        expect(console.info).not.toHaveBeenCalledWith(expect.stringContaining("abc"))
     })
 
     it("keeps a path that is part of the server URL", () => {
-        vi.spyOn(console, "info").mockImplementation(vi.fn())
         vi.stubEnv(NEURO_SAN_SERVER_URL_ENV_VAR, "https://example.com/neuro-san/")
 
         const response = proxy(makeRequest("/api/v1/healthz"))
