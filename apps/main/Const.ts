@@ -9,3 +9,10 @@ export const GA_MEASUREMENT_ID_ENV_VAR = "GA_MEASUREMENT_ID"
 export const ENABLE_PUBLISHING_ENV_VAR = "ENABLE_PUBLISHING"
 export const PUBLISH_BEARER_TOKEN_ENV_VAR = "PUBLISH_BEARER_TOKEN"
 export const PUBLISH_SERVER_URL_ENV_VAR = "PUBLISH_SERVER_URL"
+
+// Neuro SAN server
+export const NEURO_SAN_SERVER_URL_ENV_VAR = "NEURO_SAN_SERVER_URL"
+
+// Dev-only proxy to a Neuro SAN server behind ALB sign-on. See DEVELOPMENT.md.
+export const NEURO_SAN_DEV_COOKIE_ENV_VAR = "NEURO_SAN_DEV_COOKIE"
+export const NEURO_SAN_DEV_PROXY_PATH = "/neuro-san-proxy"

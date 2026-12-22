@@ -24,6 +24,7 @@ import {
     ENABLE_GOOGLE_ANALYTICS_ENV_VAR,
     ENABLE_PUBLISHING_ENV_VAR,
     GA_MEASUREMENT_ID_ENV_VAR,
+    NEURO_SAN_DEV_COOKIE_ENV_VAR,
     PUBLISH_BEARER_TOKEN_ENV_VAR,
     PUBLISH_SERVER_URL_ENV_VAR,
 } from "../../../Const"
@@ -77,13 +78,14 @@ describe("instrumentation", () => {
         publishServerURL: string,
         bearerTokenSet: string
     ) => {
-        expect(console.info).toHaveBeenCalledTimes(9)
+        expect(console.info).toHaveBeenCalledTimes(10)
         expect(console.info).toHaveBeenCalledWith("Start-up: Environment variables checked successfully.")
         expect(console.info).toHaveBeenCalledWith("Authentication enabled:", enableAuthentication)
         expect(console.info).toHaveBeenCalledWith("Google Analytics enabled:", enableGoogleAnalytics)
         expect(console.info).toHaveBeenCalledWith("Google Analytics Measurement ID:", gaMeasurementID)
         expect(console.info).toHaveBeenCalledWith("Logo service token:", logoServiceTokenSet)
         expect(console.info).toHaveBeenCalledWith("Neuro SAN server URL:", neuroSanServerURL)
+        expect(console.info).toHaveBeenCalledWith("Neuro SAN dev proxy:", "off")
         expect(console.info).toHaveBeenCalledWith("Publishing enabled:", enablePublishing)
         expect(console.info).toHaveBeenCalledWith("Publish server URL:", publishServerURL)
         expect(console.info).toHaveBeenCalledWith("Publish bearer token:", bearerTokenSet)
@@ -198,5 +200,16 @@ describe("instrumentation", () => {
             "not set",
             "not set"
         )
+    })
+
+    it("reports at start-up when the Neuro SAN dev proxy is on", () => {
+        vi.spyOn(console, "info").mockImplementation(vi.fn())
+        vi.stubEnv("NODE_ENV", "development")
+        vi.stubEnv(NEURO_SAN_DEV_COOKIE_ENV_VAR, "AWSELBAuthSessionCookie-0=abc")
+
+        register()
+
+        expect(console.info).toHaveBeenCalledWith("Neuro SAN dev proxy:", "on")
+        vi.unstubAllEnvs()
     })
 })
