@@ -79,7 +79,10 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
         }
     }
 
-    const disableActions = !inputValue || inputValue === persistedValue || isValidating
+    // Test needs a key. Saved keys can be tested again.
+    const canTest = Boolean(inputValue) && !isValidating
+    // Save also needs the key to have changed since the last save
+    const canSave = canTest && inputValue !== persistedValue
 
     // Sync with persisted value changes - if the persisted value changes from outside
     useEffect(() => {
@@ -208,7 +211,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                 statusValue={keyValidated === null ? "unknown" : keyValidated ? "green" : "red"}
             />
             <Button
-                disabled={disableActions}
+                disabled={!canTest}
                 loading={isValidating}
                 onClick={handleOnTest}
                 size="small"
@@ -228,7 +231,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                 }}
                 size="small"
                 variant="contained"
-                disabled={disableActions}
+                disabled={!canSave}
             >
                 Save
             </Button>
@@ -240,7 +243,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
             >
                 Forget
             </Button>
-            {onSaveUnverified && !disableActions ? (
+            {onSaveUnverified && canSave ? (
                 <Box sx={{display: "flex", gap: 1, width: "100%", justifyContent: "flex-end"}}>
                     <Button
                         onClick={() => onResultChange?.(vendor, null)}
