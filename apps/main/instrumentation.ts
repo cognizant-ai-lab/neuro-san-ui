@@ -29,6 +29,7 @@ import {
     PUBLISH_BEARER_TOKEN_ENV_VAR,
     PUBLISH_SERVER_URL_ENV_VAR,
 } from "./Const"
+import {getNeuroSanDevProxySettings} from "./proxy"
 
 /**
  * List of environment variables that are required for the app to run. If any of these are not set, the app will
@@ -113,6 +114,7 @@ export const register = () => {
     console.info("Google Analytics Measurement ID:", process.env[GA_MEASUREMENT_ID_ENV_VAR] || "not set")
     console.info("Logo service token:", process.env["LOGO_SERVICE_TOKEN"] ? "set" : "not set")
     console.info("Neuro SAN server URL:", process.env["NEURO_SAN_SERVER_URL"])
+    console.info("Neuro SAN dev proxy:", getNeuroSanDevProxySettings() ? "on" : "off")
     console.info("Publishing enabled:", enablePublishing)
     console.info("Publish server URL:", process.env[PUBLISH_SERVER_URL_ENV_VAR] || "not set")
     console.info("Publish bearer token:", process.env[PUBLISH_BEARER_TOKEN_ENV_VAR] ? "set" : "not set")

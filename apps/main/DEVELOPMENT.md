@@ -51,6 +51,23 @@ Note: Previous names for this project were UniLEAF and NeuroAI, and those names 
   for the keys in the file.
 - Be sure to chmod 600 this .env file to keep secret values secret
 
+### Neuro SAN server behind sign-on
+
+If `NEURO_SAN_SERVER_URL` sits behind an AWS load balancer that requires corporate sign-on, the browser can't call it
+from `localhost`: every call is redirected to the sign-on page. To get around this, `yarn dev` can proxy the calls
+through the Next.js server and add your session cookie:
+
+1. Open `NEURO_SAN_SERVER_URL` in a browser tab and sign in.
+2. In DevTools (Application > Cookies), copy the `AWSELBAuthSessionCookie-0` cookie, plus `-1`, `-2`... if present.
+   (`AWSALBAuthNonce` is only used during sign-on and isn't needed.)
+3. Add them to `.env` as one cookie header:
+   `NEURO_SAN_DEV_COOKIE="AWSELBAuthSessionCookie-0=...; AWSELBAuthSessionCookie-1=..."`
+4. Restart `yarn dev`. The UI then uses `http://localhost:3000/neuro-san-proxy` as its Neuro SAN URL. A Neuro SAN URL
+   saved in the UI's Settings takes precedence, so clear it there if you set one.
+
+The cookie expires with the load balancer's session (7 days by default). When calls start failing again, repeat the
+steps. The proxy only runs under `yarn dev`.
+
 ## Run the development server:
 
 ```bash
