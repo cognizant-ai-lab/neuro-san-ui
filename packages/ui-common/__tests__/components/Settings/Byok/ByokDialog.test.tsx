@@ -120,6 +120,29 @@ describe("ByokDialog", () => {
     })
 
     describe("LLM Router", () => {
+        interface MissingUrlCase {
+            readonly case: string
+            /** Leaves the router row with a key but no URL */
+            readonly setup: () => Promise<void>
+            readonly savedKey: string | undefined
+            readonly savedEndpoint: string | undefined
+        }
+
+        interface SaveUrlCase {
+            readonly path: string
+            /** Saves the edited URL */
+            readonly save: () => Promise<void>
+            /** Whether saving also closes the dialog */
+            readonly closes: boolean
+        }
+
+        interface ShownUrlCase {
+            readonly case: string
+            readonly saved: boolean
+            /** What the base URL field shows */
+            readonly value: string
+        }
+
         const ROUTER_KEY = "router-key"
         const getRouterRow = () => screen.getByTestId("test-byok-dialog-llm-router-input")
 
@@ -168,14 +191,6 @@ describe("ByokDialog", () => {
             expect(getRouterUrlInput()).toHaveValue(`${ROUTER_ENDPOINT}/`)
             expect(useSettingsStore.getState().settings.apiEndpoints["LLM Router"]).toBe(`${ROUTER_ENDPOINT}/`)
         })
-
-        interface MissingUrlCase {
-            readonly case: string
-            /** Leaves the router row with a key but no URL */
-            readonly setup: () => Promise<void>
-            readonly savedKey: string | undefined
-            readonly savedEndpoint: string | undefined
-        }
 
         // A router key with no URL to save it with, set up in each of these ways
         const MISSING_URL_CASES: readonly MissingUrlCase[] = [
@@ -227,14 +242,6 @@ describe("ByokDialog", () => {
             expect(getRouterUrlInput()).toHaveValue(ROUTER_ENDPOINT)
         })
 
-        interface SaveUrlCase {
-            readonly path: string
-            /** Saves the edited URL */
-            readonly save: () => Promise<void>
-            /** Whether saving also closes the dialog */
-            readonly closes: boolean
-        }
-
         it.each<SaveUrlCase>([
             {
                 path: "the row's Save button",
@@ -273,13 +280,6 @@ describe("ByokDialog", () => {
             expect(global.fetch).toHaveBeenCalledWith(`${NEW_ENDPOINT}/models`, expect.anything())
             expect(onCloseMock).toHaveBeenCalledTimes(closes ? 1 : 0)
         })
-
-        interface ShownUrlCase {
-            readonly case: string
-            readonly saved: boolean
-            /** What the base URL field shows */
-            readonly value: string
-        }
 
         it.each<ShownUrlCase>([
             {case: "the saved router URL", saved: true, value: ROUTER_ENDPOINT},
