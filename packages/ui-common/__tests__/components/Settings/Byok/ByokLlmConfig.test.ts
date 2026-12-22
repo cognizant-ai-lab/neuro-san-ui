@@ -14,7 +14,10 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
+import * as z from "zod"
+
 import {withStrictMocks} from "../../../../../../__tests__/common/strictMocks"
+import {BYOK} from "../../../../components/MultiAgentAccelerator/Schema/SlyData"
 import {
     buildLlmConfig,
     getSupportedLlmProviders,
@@ -25,7 +28,7 @@ import {LLM_PROVIDER_API_KEY_FIELD, LLM_ROUTER_BASE_URL_FIELD, LLMProvider} from
 const ROUTER_URL = "https://router.example.com/v1"
 
 // A sly_data_schema that requires llm_config with the given fields, plus any other required keys
-const byokSchema = (fields: readonly string[], required: readonly string[] = ["llm_config"]) => ({
+const byokSchema = (fields: readonly string[], required: readonly string[] = ["llm_config"]): z.infer<typeof BYOK> => ({
     properties: {
         llm_config: {
             properties: Object.fromEntries(fields.map((field) => [field, {type: "string"}])),
@@ -33,7 +36,7 @@ const byokSchema = (fields: readonly string[], required: readonly string[] = ["l
         },
         running_cost: {type: "float"},
     },
-    required,
+    required: [...required],
     type: "object",
 })
 
