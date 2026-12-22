@@ -136,7 +136,7 @@ export const testConnection = async (url: string): Promise<TestConnectionResult>
         return rootResult
     }
 
-    return checkHealthEndpoint(`${url.replace(/\/+$/u, "")}${HEALTH_CHECK_PATH}`)
+    return checkHealthEndpoint(`${url.replace(/\/$/u, "")}${HEALTH_CHECK_PATH}`)
 }
 
 /**
