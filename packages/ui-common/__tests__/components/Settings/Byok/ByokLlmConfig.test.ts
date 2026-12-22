@@ -85,16 +85,19 @@ describe("ByokLlmConfig", () => {
     })
 
     describe("isMissingApiKey", () => {
-        it.each([
+        interface MissingKeyCase {
+            readonly case: string
+            readonly saved: readonly LLMProvider[]
+            readonly expected: boolean
+        }
+
+        it.each<MissingKeyCase>([
             {case: "no key is saved for any supported provider", saved: [], expected: true},
             {case: "a key is saved for one supported provider", saved: ["Anthropic"], expected: false},
             {case: "only a key for an unsupported provider is saved", saved: ["Google"], expected: true},
-        ] satisfies {case: string; saved: LLMProvider[]; expected: boolean}[])(
-            "says a key is missing: $expected, when $case",
-            ({expected, saved}) => {
-                expect(isMissingApiKey(new Set<LLMProvider>(["OpenAI", "Anthropic"]), savedKeys(saved))).toBe(expected)
-            }
-        )
+        ])("says a key is missing: $expected, when $case", ({expected, saved}) => {
+            expect(isMissingApiKey(new Set<LLMProvider>(["OpenAI", "Anthropic"]), savedKeys(saved))).toBe(expected)
+        })
 
         it("never says a key is missing for a network that takes no keys", () => {
             expect(isMissingApiKey(new Set(), savedKeys([]))).toBe(false)

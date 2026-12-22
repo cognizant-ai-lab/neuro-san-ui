@@ -169,8 +169,16 @@ describe("ByokDialog", () => {
             expect(useSettingsStore.getState().settings.apiEndpoints["LLM Router"]).toBe(`${ROUTER_ENDPOINT}/`)
         })
 
+        interface MissingUrlCase {
+            readonly case: string
+            /** Leaves the router row with a key but no URL */
+            readonly setup: () => Promise<void>
+            readonly savedKey: string | undefined
+            readonly savedEndpoint: string | undefined
+        }
+
         // A router key with no URL to save it with, set up in each of these ways
-        const MISSING_URL_CASES = [
+        const MISSING_URL_CASES: readonly MissingUrlCase[] = [
             {
                 case: "a new router key has no URL",
                 setup: async () => {
@@ -219,7 +227,15 @@ describe("ByokDialog", () => {
             expect(getRouterUrlInput()).toHaveValue(ROUTER_ENDPOINT)
         })
 
-        it.each([
+        interface SaveUrlCase {
+            readonly path: string
+            /** Saves the edited URL */
+            readonly save: () => Promise<void>
+            /** Whether saving also closes the dialog */
+            readonly closes: boolean
+        }
+
+        it.each<SaveUrlCase>([
             {
                 path: "the row's Save button",
                 save: () => user.click(within(getRouterRow()).getByRole("button", {name: "Save"})),
@@ -258,7 +274,14 @@ describe("ByokDialog", () => {
             expect(onCloseMock).toHaveBeenCalledTimes(closes ? 1 : 0)
         })
 
-        it.each([
+        interface ShownUrlCase {
+            readonly case: string
+            readonly saved: boolean
+            /** What the base URL field shows */
+            readonly value: string
+        }
+
+        it.each<ShownUrlCase>([
             {case: "the saved router URL", saved: true, value: ROUTER_ENDPOINT},
             {case: "nothing when no router URL is saved", saved: false, value: ""},
         ])("shows $case in the base URL field", ({saved, value}) => {
