@@ -14,6 +14,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
+import httpStatus from "http-status"
+
 import {LIST_NETWORKS_RESPONSE, TEST_AGENT_MATH_GUY} from "../../../../../../__tests__/common/NetworksListMock"
 import {withStrictMocks} from "../../../../../../__tests__/common/strictMocks"
 import {mockFetch} from "../../../../../../__tests__/common/TestUtils"
@@ -22,6 +24,7 @@ import {
     getAgentFunction,
     getAgentNetworks,
     getConnectivity,
+    HEALTH_CHECK_PATH,
     HealthCheckResponse,
     sendChatQuery,
     sendNetworkDesignerRequest,
@@ -57,47 +60,81 @@ describe("Controller/Agent/testConnection", () => {
         global.fetch = oldFetch
     })
 
-    it("Should handle a successful testConnection result", async () => {
-        const neuroSanVersion = "1.2.3"
-        const neuroSanStudioVersion = "4.5.6"
+    const EXAMPLE_URL = "https://www.example.com"
+    const FALLBACK_URL = `${EXAMPLE_URL}${HEALTH_CHECK_PATH}`
+    const HEALTHY_RESPONSE = {
+        versions: {"neuro-san": "1.2.3", "neuro-san-studio": "4.5.6"},
+        service: "Neuro SAN studio service",
+        status: "ok",
+    } satisfies HealthCheckResponse
 
-        global.fetch = mockFetch({
-            versions: {"neuro-san": neuroSanVersion, "neuro-san-studio": neuroSanStudioVersion},
-            service: "Neuro SAN studio service",
-            status: "ok",
-        } satisfies HealthCheckResponse)
+    const okResponse = (data: HealthCheckResponse): Response => Response.json(data)
 
-        const result: TestConnectionResult = await testConnection("www.example.com")
+    const errorResponse = (statusCode: number, statusText: string): Response =>
+        new Response(null, {status: statusCode, statusText})
+
+    it("Should succeed using the supplied URL without trying the fallback", async () => {
+        global.fetch = vi.fn().mockResolvedValue(okResponse(HEALTHY_RESPONSE))
+
+        const result: TestConnectionResult = await testConnection(EXAMPLE_URL)
+
         expect(result.success).toBe(true)
-        expect(result.healthCheckResponse.versions["neuro-san"]).toBe(neuroSanVersion)
-        expect(result.healthCheckResponse.versions["neuro-san-studio"]).toBe(neuroSanStudioVersion)
+        expect(result.healthCheckResponse).toEqual(HEALTHY_RESPONSE)
+        expect(global.fetch).toHaveBeenCalledTimes(1)
+        expect(global.fetch).toHaveBeenCalledWith(EXAMPLE_URL, expect.anything())
     })
 
-    it("Should handle an unsuccessful testConnection result", async () => {
-        global.fetch = mockFetch({status: "unhealthy"} satisfies HealthCheckResponse, false)
-        const result: TestConnectionResult = await testConnection("www.example.com")
-        expect(result.success).toBe(false)
+    it.each([
+        ["returns a non-ok status", () => Promise.resolve(errorResponse(httpStatus.NOT_FOUND, "Not Found"))],
+        ["reports an unhealthy status", () => Promise.resolve(okResponse({status: "unhealthy"}))],
+        ["throws", () => Promise.reject(new Error("Fetch failed"))],
+    ])("Should fall back to the health check path when the supplied URL %s", async (_case, firstFetch) => {
+        global.fetch = vi.fn().mockImplementationOnce(firstFetch).mockResolvedValueOnce(okResponse(HEALTHY_RESPONSE))
 
-        // If "fetch" throws, that should be considered unsuccessful too
-        global.fetch = vi.fn(() => {
-            throw new Error("Fetch failed")
-        })
+        const result: TestConnectionResult = await testConnection(EXAMPLE_URL)
 
-        const result2: TestConnectionResult = await testConnection("www.example.com")
-        expect(result2.success).toBe(false)
+        expect(result.success).toBe(true)
+        expect(result.healthCheckResponse).toEqual(HEALTHY_RESPONSE)
+        expect(global.fetch).toHaveBeenNthCalledWith(1, EXAMPLE_URL, expect.anything())
+        expect(global.fetch).toHaveBeenNthCalledWith(2, FALLBACK_URL, expect.anything())
     })
 
-    it("Should handle a non-ok response from fetch", async () => {
-        global.fetch = mockFetch({}, false)
+    it("Should not double the slash when the supplied URL ends with one", async () => {
+        global.fetch = vi
+            .fn()
+            .mockResolvedValueOnce(errorResponse(httpStatus.NOT_FOUND, "Not Found"))
+            .mockResolvedValueOnce(okResponse(HEALTHY_RESPONSE))
 
-        const result: TestConnectionResult = await testConnection("www.example.com")
-        expect(result.success).toBe(false)
+        await testConnection(`${EXAMPLE_URL}/`)
+
+        expect(global.fetch).toHaveBeenNthCalledWith(2, FALLBACK_URL, expect.anything())
     })
 
-    it("Should abort and report failure when the request exceeds the timeout", async () => {
+    it("Should fail and report the fallback error when both checks fail", async () => {
+        global.fetch = vi
+            .fn()
+            .mockResolvedValueOnce(errorResponse(httpStatus.NOT_FOUND, "Not Found"))
+            .mockResolvedValueOnce(errorResponse(httpStatus.SERVICE_UNAVAILABLE, "Service Unavailable"))
+
+        const result: TestConnectionResult = await testConnection(EXAMPLE_URL)
+
+        expect(result).toEqual({httpStatus: 503, statusText: "Service Unavailable", success: false})
+        expect(global.fetch).toHaveBeenCalledTimes(2)
+    })
+
+    it("Should fail when both checks throw", async () => {
+        global.fetch = vi.fn().mockRejectedValue(new Error("Fetch failed"))
+
+        const result: TestConnectionResult = await testConnection(EXAMPLE_URL)
+
+        expect(result).toEqual({statusText: "Fetch failed", success: false})
+        expect(global.fetch).toHaveBeenCalledTimes(2)
+    })
+
+    it("Should abort each check and report failure when requests exceed the timeout", async () => {
         vi.useFakeTimers()
 
-        // A fetch that only settles when its AbortSignal fires — simulates a hung request.
+        // A fetch that only settles when its AbortSignal fires: simulates a hung request.
         global.fetch = vi.fn(
             (_url, options) =>
                 new Promise<Response>((_resolve, reject) => {
@@ -109,12 +146,18 @@ describe("Controller/Agent/testConnection", () => {
 
         const resultPromise = testConnection("https://slow.example.com")
 
-        // Fire the 2.5s timeout, which triggers controller.abort() → fetch rejects.
-        vi.advanceTimersByTime(2500)
+        // Fire the 2.5s timeout for the root check, then for the fallback check.
+        await vi.advanceTimersByTimeAsync(2500)
+        await vi.advanceTimersByTimeAsync(2500)
 
         const result = await resultPromise
         expect(result.success).toBe(false)
         expect(result.statusText).toContain("aborted")
+        expect(global.fetch).toHaveBeenNthCalledWith(
+            2,
+            `https://slow.example.com${HEALTH_CHECK_PATH}`,
+            expect.anything()
+        )
     })
 })
 
