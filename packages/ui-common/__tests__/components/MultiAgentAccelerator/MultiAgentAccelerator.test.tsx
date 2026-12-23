@@ -70,12 +70,7 @@ import {
 } from "../../../generated/neuro-san/NeuroSanClient"
 import {AnnouncementId, useAnnouncementsStore} from "../../../state/Announcements"
 import {useAgentChatHistoryStore} from "../../../state/ChatHistory"
-import {
-    ByokKeyField,
-    LLM_PROVIDER_API_KEY_FIELD,
-    LLM_ROUTER_BASE_URL_FIELD,
-    useSettingsStore,
-} from "../../../state/Settings"
+import {ByokKeyField, LLM_PROVIDER_DEFINITIONS, useSettingsStore} from "../../../state/Settings"
 import {TemporaryNetwork, useTempNetworksStore} from "../../../state/TemporaryNetworks"
 import {TourPromptState, useTourStore} from "../../../state/Tour"
 import {cleanUpAgentName} from "../../../utils/AgentName"
@@ -1666,13 +1661,13 @@ describe("MultiAgentAccelerator", () => {
         })
 
         it.each<ByokTestCase>([
-            {required: [LLM_PROVIDER_API_KEY_FIELD["OpenAI"]], expectedMissing: true},
+            {required: [LLM_PROVIDER_DEFINITIONS["OpenAI"].keyField], expectedMissing: true},
             {
-                required: [LLM_PROVIDER_API_KEY_FIELD["OpenAI"], LLM_PROVIDER_API_KEY_FIELD["Anthropic"]],
+                required: [LLM_PROVIDER_DEFINITIONS["OpenAI"].keyField, LLM_PROVIDER_DEFINITIONS["Anthropic"].keyField],
                 expectedMissing: false,
             },
-            {required: [LLM_PROVIDER_API_KEY_FIELD["Anthropic"]], expectedMissing: false},
-            {required: [LLM_PROVIDER_API_KEY_FIELD["Google"]], expectedMissing: false},
+            {required: [LLM_PROVIDER_DEFINITIONS["Anthropic"].keyField], expectedMissing: false},
+            {required: [LLM_PROVIDER_DEFINITIONS["Google"].keyField], expectedMissing: false},
             {required: [badProvider as ByokKeyField], expectedMissing: false},
             {required: [], expectedMissing: false},
             {required: undefined, expectedMissing: false},
@@ -1735,9 +1730,9 @@ describe("MultiAgentAccelerator", () => {
                             llm_config: {
                                 type: "object",
                                 properties: {
-                                    [LLM_PROVIDER_API_KEY_FIELD.Anthropic]: {type: "string"},
-                                    [LLM_PROVIDER_API_KEY_FIELD.OpenAI]: {type: "string"},
-                                    [LLM_ROUTER_BASE_URL_FIELD]: {type: "string"},
+                                    [LLM_PROVIDER_DEFINITIONS.Anthropic.keyField]: {type: "string"},
+                                    [LLM_PROVIDER_DEFINITIONS.OpenAI.keyField]: {type: "string"},
+                                    [LLM_PROVIDER_DEFINITIONS["LLM Router"].baseUrlField]: {type: "string"},
                                 },
                             },
                         },
@@ -1763,9 +1758,9 @@ describe("MultiAgentAccelerator", () => {
                     expect.objectContaining<Partial<ChatCommonProps>>({
                         extraSlyData: {
                             llm_config: {
-                                [LLM_PROVIDER_API_KEY_FIELD.Anthropic]: "anthropic-key",
-                                [LLM_PROVIDER_API_KEY_FIELD["LLM Router"]]: "router-key",
-                                [LLM_ROUTER_BASE_URL_FIELD]: "https://router.example.com/v1",
+                                [LLM_PROVIDER_DEFINITIONS.Anthropic.keyField]: "anthropic-key",
+                                [LLM_PROVIDER_DEFINITIONS["LLM Router"].keyField]: "router-key",
+                                [LLM_PROVIDER_DEFINITIONS["LLM Router"].baseUrlField]: "https://router.example.com/v1",
                             },
                         },
                     })

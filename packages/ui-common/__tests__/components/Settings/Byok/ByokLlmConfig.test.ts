@@ -23,7 +23,7 @@ import {
     getSupportedLlmProviders,
     isMissingApiKey,
 } from "../../../../components/Settings/Byok/ByokLlmConfig"
-import {LLM_PROVIDER_API_KEY_FIELD, LLM_ROUTER_BASE_URL_FIELD, LLMProvider} from "../../../../state/Settings"
+import {LLM_PROVIDER_DEFINITIONS, LLMProvider} from "../../../../state/Settings"
 
 const ROUTER_URL = "https://router.example.com/v1"
 
@@ -59,27 +59,33 @@ describe("ByokLlmConfig", () => {
         it.each<SupportedCase>([
             {
                 case: "a network that takes OpenAI and Anthropic keys",
-                schema: byokSchema([LLM_PROVIDER_API_KEY_FIELD.OpenAI, LLM_PROVIDER_API_KEY_FIELD.Anthropic]),
+                schema: byokSchema([
+                    LLM_PROVIDER_DEFINITIONS.OpenAI.keyField,
+                    LLM_PROVIDER_DEFINITIONS.Anthropic.keyField,
+                ]),
                 expected: ["OpenAI", "Anthropic"],
             },
             {
                 case: "a network that also requires other sly_data keys",
-                schema: byokSchema([LLM_PROVIDER_API_KEY_FIELD.Google], ["llm_config", "running_cost"]),
+                schema: byokSchema([LLM_PROVIDER_DEFINITIONS.Google.keyField], ["llm_config", "running_cost"]),
                 expected: ["Google"],
             },
             {
                 case: "a network that takes an OpenAI key and a base URL",
-                schema: byokSchema([LLM_PROVIDER_API_KEY_FIELD.OpenAI, LLM_ROUTER_BASE_URL_FIELD]),
+                schema: byokSchema([
+                    LLM_PROVIDER_DEFINITIONS.OpenAI.keyField,
+                    LLM_PROVIDER_DEFINITIONS["LLM Router"].baseUrlField,
+                ]),
                 expected: ["OpenAI", "LLM Router"],
             },
             {
                 case: "a network that doesn't require llm_config",
-                schema: byokSchema([LLM_PROVIDER_API_KEY_FIELD.OpenAI], ["running_cost"]),
+                schema: byokSchema([LLM_PROVIDER_DEFINITIONS.OpenAI.keyField], ["running_cost"]),
                 expected: [],
             },
             {
                 case: "a network that requires nothing",
-                schema: {properties: byokSchema([LLM_PROVIDER_API_KEY_FIELD.OpenAI]).properties, type: "object"},
+                schema: {properties: byokSchema([LLM_PROVIDER_DEFINITIONS.OpenAI.keyField]).properties, type: "object"},
                 expected: [],
             },
             {case: "a network with no schema", schema: undefined, expected: []},
@@ -125,8 +131,8 @@ describe("ByokLlmConfig", () => {
                 saved: ["LLM Router"],
                 routerUrl: ROUTER_URL,
                 expected: {
-                    [LLM_PROVIDER_API_KEY_FIELD["LLM Router"]]: "LLM Router key",
-                    [LLM_ROUTER_BASE_URL_FIELD]: ROUTER_URL,
+                    [LLM_PROVIDER_DEFINITIONS["LLM Router"].keyField]: "LLM Router key",
+                    [LLM_PROVIDER_DEFINITIONS["LLM Router"].baseUrlField]: ROUTER_URL,
                 },
             },
             {
@@ -134,7 +140,7 @@ describe("ByokLlmConfig", () => {
                 supported: ["OpenAI", "LLM Router"],
                 saved: ["OpenAI", "LLM Router"],
                 routerUrl: ROUTER_URL,
-                expected: {[LLM_PROVIDER_API_KEY_FIELD.OpenAI]: "OpenAI key"},
+                expected: {[LLM_PROVIDER_DEFINITIONS.OpenAI.keyField]: "OpenAI key"},
             },
             {
                 case: "a router key is saved without its URL",
@@ -146,7 +152,7 @@ describe("ByokLlmConfig", () => {
                 case: "keys are saved for providers the network doesn't take",
                 supported: ["Anthropic"],
                 saved: ["Anthropic", "Google"],
-                expected: {[LLM_PROVIDER_API_KEY_FIELD.Anthropic]: "Anthropic key"},
+                expected: {[LLM_PROVIDER_DEFINITIONS.Anthropic.keyField]: "Anthropic key"},
             },
         ])("sends the right llm_config when $case", ({expected, routerUrl, saved, supported}) => {
             expect(buildLlmConfig(new Set(supported), savedKeys(saved), {"LLM Router": routerUrl})).toStrictEqual(

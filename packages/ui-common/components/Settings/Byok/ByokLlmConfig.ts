@@ -14,16 +14,20 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-import {
-    getApiKey,
-    isLlmRouter,
-    LLM_PROVIDER_API_KEY_FIELD,
-    LLM_PROVIDERS,
-    LLM_ROUTER_BASE_URL_FIELD,
-    LLMProvider,
-} from "../../../state/Settings"
+import {getApiKey, LLM_PROVIDER_DEFINITIONS, LLM_PROVIDERS, LLMProvider} from "../../../state/Settings"
 import {BYOK} from "../../MultiAgentAccelerator/Schema/SlyData"
 import {ApiEndpointsMap, ApiKeysMap} from "./useByokKeyManager"
+
+/**
+ * The llm_config fields a network has to take for a provider's key to be sent.
+ * @param provider The LLM provider
+ * @returns The key field, plus the base URL field for a router, since without it neuro-san would send the router's key
+ * to the provider whose API the router speaks
+ */
+const getRequiredFields = (provider: LLMProvider): readonly string[] => {
+    const definition = LLM_PROVIDER_DEFINITIONS[provider]
+    return definition.kind === "router" ? [definition.keyField, definition.baseUrlField] : [definition.keyField]
+}
 
 /**
  * Given a network's sly_data schema, returns the LLM providers the network takes BYOK keys for.
@@ -41,12 +45,7 @@ export const getSupportedLlmProviders = (slyDataSchema: unknown): ReadonlySet<LL
     const fields = Object.keys(parsed.data.properties?.llm_config?.properties ?? {})
 
     return new Set(
-        LLM_PROVIDERS.filter((provider) =>
-            isLlmRouter(provider)
-                ? // Without the base URL, neuro-san would send the router key to OpenAI
-                  fields.includes(LLM_PROVIDER_API_KEY_FIELD[provider]) && fields.includes(LLM_ROUTER_BASE_URL_FIELD)
-                : fields.includes(LLM_PROVIDER_API_KEY_FIELD[provider])
-        )
+        LLM_PROVIDERS.filter((provider) => getRequiredFields(provider).every((field) => fields.includes(field)))
     )
 }
 
@@ -73,23 +72,23 @@ export const buildLlmConfig = (
     apiEndpoints: ApiEndpointsMap
 ): Record<string, string> => {
     const savedProviders = [...supportedProviders].filter((provider) => getApiKey(apiKeys, provider))
-    const routerUrl = apiEndpoints["LLM Router"]
-    // The router and OpenAI keys go in the same field, so when both are saved, send the OpenAI key. Never send a router
-    // key without its URL, since neuro-san would send it to OpenAI.
-    const sendRouterKey = !savedProviders.includes("OpenAI") && Boolean(routerUrl)
 
     return Object.fromEntries(
         savedProviders.flatMap((provider): [string, string][] => {
+            const definition = LLM_PROVIDER_DEFINITIONS[provider]
             const key = getApiKey(apiKeys, provider)
-            if (!isLlmRouter(provider)) {
-                return [[LLM_PROVIDER_API_KEY_FIELD[provider], key]]
+            if (definition.kind === "direct") {
+                return [[definition.keyField, key]]
             }
-            return sendRouterKey
-                ? [
-                      [LLM_PROVIDER_API_KEY_FIELD[provider], key],
-                      [LLM_ROUTER_BASE_URL_FIELD, routerUrl],
+            const baseUrl = apiEndpoints[provider]
+            // A router sends nothing when the provider it shares a key field with has a key, or without its base URL,
+            // since neuro-san would then send the router's key to that provider
+            return savedProviders.includes(definition.yieldsTo) || !baseUrl
+                ? []
+                : [
+                      [definition.keyField, key],
+                      [definition.baseUrlField, baseUrl],
                   ]
-                : []
         })
     )
 }
