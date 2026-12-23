@@ -19,3 +19,23 @@ limitations under the License.
 This package contains common configurations and scripts used as part of the development process, such as
 linting, formatting, and testing. It is intended to be used as a dependency in other packages to ensure consistency
 across the codebase.
+
+# Agent instructions
+
+`Agents/` holds coding-agent instructions shared across projects, one file per topic. Import them from a project's
+`CLAUDE.md`. To use every topic:
+
+```text
+@node_modules/@cognizant-ai-lab/dev-common/Agents/all.md
+```
+
+Or pick topics:
+
+```text
+@node_modules/@cognizant-ai-lab/dev-common/Agents/typescript.md
+@node_modules/@cognizant-ai-lab/dev-common/Agents/react-mui.md
+@node_modules/@cognizant-ai-lab/dev-common/Agents/testing.md
+@node_modules/@cognizant-ai-lab/dev-common/Agents/git-github.md
+```
+
+Keep project-specific instructions in the project's own `AGENTS.md` and import it after these with `@AGENTS.md`.
