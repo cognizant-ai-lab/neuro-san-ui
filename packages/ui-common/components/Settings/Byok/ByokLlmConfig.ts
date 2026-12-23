@@ -33,7 +33,7 @@ import {ApiEndpointsMap, ApiKeysMap} from "./useByokKeyManager"
  */
 export const getSupportedLlmProviders = (slyDataSchema: unknown): ReadonlySet<LLMProvider> => {
     const parsed = BYOK.safeParse(slyDataSchema)
-    if (!parsed.success || !parsed.data.required?.includes("llm_config")) {
+    if (!parsed.success) {
         return new Set()
     }
 

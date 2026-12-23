@@ -5,8 +5,8 @@ import * as z from "zod"
  */
 export const BYOK = z.looseObject({
     type: z.string().optional(),
-    // A network can require other sly_data keys besides llm_config
-    required: z.array(z.string()).optional(),
+    // A BYOK network requires llm_config, and can require other sly_data keys too
+    required: z.array(z.string()).refine((keys) => keys.includes("llm_config")),
     properties: z
         .looseObject({
             llm_config: z

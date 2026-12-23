@@ -77,6 +77,11 @@ describe("ByokLlmConfig", () => {
                 schema: byokSchema([LLM_PROVIDER_API_KEY_FIELD.OpenAI], ["running_cost"]),
                 expected: [],
             },
+            {
+                case: "a network that requires nothing",
+                schema: {properties: byokSchema([LLM_PROVIDER_API_KEY_FIELD.OpenAI]).properties, type: "object"},
+                expected: [],
+            },
             {case: "a network with no schema", schema: undefined, expected: []},
             {case: "an unusable schema", schema: 42, expected: []},
         ])("supports the right providers for $case", ({expected, schema}) => {
