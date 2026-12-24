@@ -96,9 +96,9 @@ export const Inputs: FC<InputsProps> = ({
                         onSave={(key, endpoint) => onPersistKey(vendor, key, endpoint, checkmark, Date.now())}
                         onTest={onTest}
                         onValueChange={onValueChange}
+                        placeholder={placeholder}
                         savedEndpoint={apiEndpoints[vendor]}
                         savedKey={getApiKey(apiKeys, vendor)}
-                        placeholder={placeholder}
                         tooltip={tooltip}
                         vendor={vendor}
                     />
