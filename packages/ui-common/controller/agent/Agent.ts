@@ -59,7 +59,7 @@ const insertTargetAgent = (agent: string, path: string) => {
     return path.replace("{agent_name}", agentTmp)
 }
 
-// Response from Neuro SAN "/" root endpoint healthcheck
+// Response from Neuro SAN health check endpoint
 export interface HealthCheckResponse {
     readonly service?: string
     readonly status?: string
@@ -77,12 +77,15 @@ export interface TestConnectionResult {
     readonly success: boolean
 }
 
+// Health check path on newer Neuro SAN servers. Older servers serve the health check at the root instead.
+export const HEALTH_CHECK_PATH = "/api/v1/healthz"
+
 /**
- * Test connection for a neuro-san server.
- * @param url The neuro-san server URL.
+ * Fetch a single health check endpoint and interpret its response.
+ * @param url The full health check URL.
  * @returns An object with information about the connection test result
  */
-export const testConnection = async (url: string): Promise<TestConnectionResult> => {
+const checkHealthEndpoint = async (url: string): Promise<TestConnectionResult> => {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 2500) // 2.5s timeout
 
@@ -117,6 +120,23 @@ export const testConnection = async (url: string): Promise<TestConnectionResult>
     } finally {
         clearTimeout(timeout)
     }
+}
+
+/**
+ * Test connection for a neuro-san server. Tries the supplied URL first, then falls back to the
+ * HEALTH_CHECK_PATH endpoint under it. The test fails only if both checks fail.
+ * @param url The neuro-san server URL.
+ * @returns The result of the first successful check, or of the fallback check if both fail.
+ * @note The multiple checks are only necessary during migration to the new health check endpoint.
+ * Once all servers are updated, this can be simplified to a single check.
+ */
+export const testConnection = async (url: string): Promise<TestConnectionResult> => {
+    const rootResult = await checkHealthEndpoint(url)
+    if (rootResult.success) {
+        return rootResult
+    }
+
+    return checkHealthEndpoint(`${url.replace(/\/$/u, "")}${HEALTH_CHECK_PATH}`)
 }
 
 /**

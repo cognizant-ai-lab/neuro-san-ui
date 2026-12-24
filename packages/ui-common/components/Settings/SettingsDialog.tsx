@@ -22,7 +22,7 @@ import {testConnection, TestConnectionResult} from "../../controller/agent/Agent
 import {getBrandingSuggestions} from "../../controller/agent/BrandingSuggestions"
 import {BrandingSuggestions} from "../../controller/Types/Branding"
 import {useEnvironmentStore} from "../../state/Environment"
-import {DEFAULT_SETTINGS, PaletteKey, useSettingsStore} from "../../state/Settings"
+import {DEFAULT_SETTINGS, getApiKey, PaletteKey, useSettingsStore} from "../../state/Settings"
 import {PALETTES} from "../../Theme/Palettes"
 import {
     glassSurface,
@@ -261,7 +261,8 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({id, isOpen, logoService
     }
 
     /**
-     * Handle applying branding based on customer input. Calls backend to get colors then updates settings store.
+     * Handle applying branding based on customer input. Gets colors from the branding suggester agent network, then
+     * updates settings store.
      */
     const handleBrandingApply = async () => {
         setIsBrandingApplying(true)
@@ -574,138 +575,165 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({id, isOpen, logoService
         </SettingsSubsection>
     )
 
-    const getBrandingSubsection = () => (
-        <SettingsSubsection title="Branding">
-            <SettingsRow
-                checkmark={brandingCheckmark}
-                label="Customer:"
-                tooltip={
-                    "Set a customer or organization name to automatically apply a custom color palette and " +
-                    "logo to the network"
-                }
-            >
-                <TextField
-                    aria-label="branding-input"
-                    onChange={(e) => setCustomerInput(e.target.value)}
-                    onKeyDown={(e) => {
-                        if (e.key === "Enter" && customerInput?.trim().length > 0) {
-                            void handleBrandingApply()
-                        }
-                    }}
-                    value={customerInput}
-                    placeholder="Company or organization name"
-                    size="small"
-                    sx={{flex: 1}}
-                    variant="outlined"
-                />
-                <Button
-                    disabled={customerInput?.trim().length === 0 || isBrandingApplying || customerInput === customer}
-                    variant="contained"
-                    size="small"
-                    onClick={handleBrandingApply}
-                    loading={isBrandingApplying}
+    const getBrandingSubsection = () => {
+        // Branding suggestions run in the browser with the user's own OpenAI key
+        const hasOpenAiKey = Boolean(apiKeys && getApiKey(apiKeys, "OpenAI"))
+        const isCustomerInputEmpty = customerInput?.trim().length === 0
+
+        const shouldDisableBrandingApply =
+            !hasOpenAiKey || isCustomerInputEmpty || isBrandingApplying || customerInput === customer
+
+        const getBrandingTooltip = () => {
+            if (!hasOpenAiKey) {
+                return "Branding requires an OpenAI API key. Add one under API Keys, test and save it."
+            }
+
+            return isCustomerInputEmpty ? "Enter a customer or organization name" : ""
+        }
+
+        return (
+            <SettingsSubsection title="Branding">
+                <SettingsRow
+                    checkmark={brandingCheckmark}
+                    label="Customer:"
+                    tooltip={
+                        "Set a customer or organization name to automatically apply a custom color palette and " +
+                        "logo to the network"
+                    }
                 >
-                    Apply
-                </Button>
-                <Button
-                    disabled={!customer || isBrandingApplying}
-                    variant="contained"
-                    size="small"
-                    onClick={handleBrandingClear}
-                    loading={isBrandingApplying}
+                    <TextField
+                        aria-label="branding-input"
+                        onChange={(e) => setCustomerInput(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter" && !shouldDisableBrandingApply) {
+                                void handleBrandingApply()
+                            }
+                        }}
+                        value={customerInput}
+                        placeholder="Company or organization name"
+                        size="small"
+                        sx={{flex: 1}}
+                        variant="outlined"
+                    />
+                    <Tooltip title={getBrandingTooltip()}>
+                        <span>
+                            <Button
+                                disabled={shouldDisableBrandingApply}
+                                variant="contained"
+                                size="small"
+                                onClick={handleBrandingApply}
+                                loading={isBrandingApplying}
+                            >
+                                Apply
+                            </Button>
+                        </span>
+                    </Tooltip>
+                    <Button
+                        disabled={!customer || isBrandingApplying}
+                        variant="contained"
+                        size="small"
+                        onClick={handleBrandingClear}
+                        loading={isBrandingApplying}
+                    >
+                        Clear
+                    </Button>
+                </SettingsRow>
+                <SettingsRow
+                    checkmark={logoCheckmark}
+                    label="Logo:"
+                    tooltip={
+                        "Choose a logo to display in the top-left corner of the network. " +
+                        '"None" will display no logo, "Generic" will display a simple generic logo, and "Auto" will ' +
+                        "attempt to find a suitable logo based on the customer name using an external service (if " +
+                        "configured on the server). Logo is only displayed when customer branding is applied."
+                    }
                 >
-                    Clear
-                </Button>
-            </SettingsRow>
-            <SettingsRow
-                checkmark={logoCheckmark}
-                label="Logo:"
-                tooltip={
-                    "Choose a logo to display in the top-left corner of the network. " +
-                    '"None" will display no logo, "Generic" will display a simple generic logo, and "Auto" will ' +
-                    "attempt to find a suitable logo based on the customer name using an external service (if " +
-                    "configured on the server). Logo is only displayed when customer branding is applied."
-                }
-            >
-                <Tooltip title={customer ? undefined : "Set a customer name to enable logo options"}>
-                    {/*"span" required for tooltip when child is disabled. See:*/}
-                    {/*https://github.com/mui/material-ui/issues/8416*/}
-                    <span>
-                        <ToggleButtonGroup
-                            aria-label="logo-selection"
-                            disabled={!customer}
-                            exclusive={true}
-                            onChange={(_, value) => {
-                                if (value !== null) {
-                                    updateSettings({
-                                        branding: {
-                                            logoSource: value,
-                                        },
-                                    })
-                                    logoCheckmark.trigger()
-                                }
-                            }}
-                            size="small"
-                            sx={{cursor: customer && logoServiceToken ? "pointer" : "not-allowed", marginRight: "1rem"}}
-                            value={logoSource || "none"}
-                        >
-                            <Tooltip title={customer && "No logo will be displayed"}>
-                                {/*"span" required for tooltip when child is disabled. See:*/}
-                                {/*https://github.com/mui/material-ui/issues/8416*/}
-                                <span>
-                                    <ToggleButton value="none">None</ToggleButton>
-                                </span>
-                            </Tooltip>
-                            <Tooltip
-                                title={customer && "Display a simple, anonymous generic logo based on a generic brand"}
+                    <Tooltip title={customer ? undefined : "Set a customer name to enable logo options"}>
+                        {/*"span" required for tooltip when child is disabled. See:*/}
+                        {/*https://github.com/mui/material-ui/issues/8416*/}
+                        <span>
+                            <ToggleButtonGroup
+                                aria-label="logo-selection"
+                                disabled={!customer}
+                                exclusive={true}
+                                onChange={(_, value) => {
+                                    if (value !== null) {
+                                        updateSettings({
+                                            branding: {
+                                                logoSource: value,
+                                            },
+                                        })
+                                        logoCheckmark.trigger()
+                                    }
+                                }}
+                                size="small"
+                                sx={{
+                                    cursor: customer && logoServiceToken ? "pointer" : "not-allowed",
+                                    marginRight: "1rem",
+                                }}
+                                value={logoSource || "none"}
                             >
-                                {/*"span" required for tooltip when child is disabled. See:*/}
-                                {/*https://github.com/mui/material-ui/issues/8416*/}
-                                <span>
-                                    <ToggleButton value="generic">Generic</ToggleButton>
-                                </span>
-                            </Tooltip>
-                            <Tooltip
-                                title={
-                                    customer
-                                        ? logoServiceToken
-                                            ? "Use a service to attempt to automatically find a suitable logo based " +
-                                              "on the customer name."
-                                            : "Logo service not configured on the server. Cannot use Auto logo source"
-                                        : undefined
-                                }
-                            >
-                                {/*"span" required for tooltip when child is disabled. See:*/}
-                                {/*https://github.com/mui/material-ui/issues/8416*/}
-                                <span>
-                                    <ToggleButton
-                                        disabled={!logoServiceToken}
-                                        value="auto"
-                                    >
-                                        Auto
-                                    </ToggleButton>
-                                </span>
-                            </Tooltip>
-                        </ToggleButtonGroup>
-                    </span>
-                </Tooltip>
-                <FormLabel>Preview:</FormLabel>
-                <Box>
-                    {logoSource === "auto" || logoSource === "generic" ? (
-                        <CustomerLogo
-                            customer={customer ?? ""}
-                            fallbackIcon={Business}
-                            iconSuggestion={iconSuggestion ?? undefined}
-                            logoServiceToken={logoServiceToken}
-                            logoSource={logoSource}
-                        />
-                    ) : (
-                        "(None)"
-                    )}
-                </Box>
-            </SettingsRow>
-        </SettingsSubsection>
-    )
+                                <Tooltip title={customer && "No logo will be displayed"}>
+                                    {/*"span" required for tooltip when child is disabled. See:*/}
+                                    {/*https://github.com/mui/material-ui/issues/8416*/}
+                                    <span>
+                                        <ToggleButton value="none">None</ToggleButton>
+                                    </span>
+                                </Tooltip>
+                                <Tooltip
+                                    title={
+                                        customer && "Display a simple, anonymous generic logo based on a generic brand"
+                                    }
+                                >
+                                    {/*"span" required for tooltip when child is disabled. See:*/}
+                                    {/*https://github.com/mui/material-ui/issues/8416*/}
+                                    <span>
+                                        <ToggleButton value="generic">Generic</ToggleButton>
+                                    </span>
+                                </Tooltip>
+                                <Tooltip
+                                    title={
+                                        customer
+                                            ? logoServiceToken
+                                                ? "Use a service to attempt to automatically find a suitable logo " +
+                                                  "based on the customer name."
+                                                : "Logo service not configured on the server. " +
+                                                  "Cannot use Auto logo source"
+                                            : undefined
+                                    }
+                                >
+                                    {/*"span" required for tooltip when child is disabled. See:*/}
+                                    {/*https://github.com/mui/material-ui/issues/8416*/}
+                                    <span>
+                                        <ToggleButton
+                                            disabled={!logoServiceToken}
+                                            value="auto"
+                                        >
+                                            Auto
+                                        </ToggleButton>
+                                    </span>
+                                </Tooltip>
+                            </ToggleButtonGroup>
+                        </span>
+                    </Tooltip>
+                    <FormLabel>Preview:</FormLabel>
+                    <Box>
+                        {logoSource === "auto" || logoSource === "generic" ? (
+                            <CustomerLogo
+                                customer={customer ?? ""}
+                                fallbackIcon={Business}
+                                iconSuggestion={iconSuggestion ?? undefined}
+                                logoServiceToken={logoServiceToken}
+                                logoSource={logoSource}
+                            />
+                        ) : (
+                            "(None)"
+                        )}
+                    </Box>
+                </SettingsRow>
+            </SettingsSubsection>
+        )
+    }
 
     const getNetworkDisplaySubsection = () => (
         <SettingsSubsection title="Network display">

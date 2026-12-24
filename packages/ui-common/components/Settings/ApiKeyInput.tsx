@@ -166,7 +166,10 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
     const hasEndpoint = persistedEndpoint !== undefined
     // A key that can't be saved alongside another vendor's saved or typed key, shown once the user enters one
     const showConflict = conflict !== undefined && Boolean(inputValue) && inputValue !== persistedValue
-    const disableActions = !inputValue || isUnchanged || isValidating || showConflict || (hasEndpoint && !endpointValue)
+    // Test needs a key, and a base URL for a provider that has one. Saved keys can be tested again.
+    const canTest = Boolean(inputValue) && !isValidating && !showConflict && !(hasEndpoint && !endpointValue)
+    // Save also needs the key or base URL to have changed since the last save
+    const canSave = canTest && !isUnchanged
 
     // Sync with persisted value changes - if the persisted values change from outside
     useEffect(() => {
@@ -298,7 +301,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                     statusValue={keyValidated === null ? "unknown" : keyValidated ? "green" : "red"}
                 />
                 <Button
-                    disabled={disableActions}
+                    disabled={!canTest}
                     loading={isValidating}
                     onClick={handleOnTest}
                     size="small"
@@ -318,7 +321,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                     }}
                     size="small"
                     variant="contained"
-                    disabled={disableActions}
+                    disabled={!canSave}
                 >
                     Save
                 </Button>
@@ -436,7 +439,7 @@ export const ApiKeyInput: FC<ApiKeyInputProps> = ({
                     </Typography>
                 </SubRow>
             ) : null}
-            {onSaveUnverified && !disableActions ? (
+            {onSaveUnverified && canSave ? (
                 <Box sx={{gridColumn: "1 / -1", display: "flex", gap: 1, justifyContent: "flex-end"}}>
                     <Button
                         onClick={() => onResultChange?.(vendor, null)}

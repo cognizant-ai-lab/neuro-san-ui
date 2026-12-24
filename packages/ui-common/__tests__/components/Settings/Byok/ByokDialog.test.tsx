@@ -665,6 +665,63 @@ describe("ByokDialog", () => {
         expect(screen.getByText("Invalid API key")).toBeInTheDocument()
     })
 
+    describe("retesting a saved key", () => {
+        interface RetestCase {
+            readonly vendor: LLMProvider
+            readonly rowSuffix: string
+            /** Where the key is tested */
+            readonly testUrl: string
+        }
+
+        const RETEST_CASES: readonly RetestCase[] = [
+            {vendor: "OpenAI", rowSuffix: "openai", testUrl: "https://api.openai.com/v1/models"},
+            {vendor: "Anthropic", rowSuffix: "anthropic", testUrl: "https://api.anthropic.com/v1/models"},
+        ]
+
+        const openWithSavedKey = ({vendor, rowSuffix}: RetestCase) => {
+            useSettingsStore.getState().updateSettings({
+                apiKeys: {[vendor]: {value: TEST_API_KEY, expiresAt: Date.now() + 60000}},
+            })
+            render(<ByokDialog id="retest" />)
+            return screen.getByTestId(`retest-${rowSuffix}-input`)
+        }
+
+        it.each(RETEST_CASES)("tests an unchanged saved $vendor key again", async (retestCase) => {
+            global.fetch = mockFetch({}, true)
+            const row = openWithSavedKey(retestCase)
+
+            expect(within(row).getByRole("button", {name: "Save"})).toBeDisabled()
+            await user.click(within(row).getByRole("button", {name: "Test"}))
+
+            expect(global.fetch).toHaveBeenCalledWith(retestCase.testUrl, expect.anything())
+            expect(within(row).getByTestId(`retest-${retestCase.rowSuffix}-status-light`)).toHaveAttribute(
+                "data-status",
+                "green"
+            )
+            expect(within(row).getByRole("button", {name: "Test"})).toBeEnabled()
+            expect(within(row).getByRole("button", {name: "Save"})).toBeDisabled()
+        })
+
+        it.each(RETEST_CASES)(
+            "shows the error but keeps the saved $vendor key when testing it again fails",
+            async (retestCase) => {
+                global.fetch = mockFetch({error: {message: "Key expired"}}, false, 401)
+                const row = openWithSavedKey(retestCase)
+
+                await user.click(within(row).getByRole("button", {name: "Test"}))
+
+                expect(await screen.findByText("Key expired")).toBeVisible()
+                expect(within(row).getByTestId(`retest-${retestCase.rowSuffix}-status-light`)).toHaveAttribute(
+                    "data-status",
+                    "red"
+                )
+                expect(screen.queryByRole("button", {name: "Save anyway"})).not.toBeInTheDocument()
+                expect(within(row).getByRole("button", {name: "Save"})).toBeDisabled()
+                expect(getApiKey(useSettingsStore.getState().settings.apiKeys, retestCase.vendor)).toBe(TEST_API_KEY)
+            }
+        )
+    })
+
     it.each(["Save", "Save changes"])("retains a saved key when %s validation fails", async (action) => {
         useSettingsStore
             .getState()

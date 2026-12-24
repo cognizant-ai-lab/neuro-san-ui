@@ -21,6 +21,7 @@ import {JSX as ReactJSX, ReactNode} from "react"
 import ReactMarkdown from "react-markdown"
 import SyntaxHighlighter, {SyntaxHighlighterProps} from "react-syntax-highlighter"
 import rehypeRaw from "rehype-raw"
+import rehypeSanitize from "rehype-sanitize"
 import rehypeSlug from "rehype-slug"
 import remarkGfm from "remark-gfm"
 
@@ -93,7 +94,8 @@ export const FormattedMarkdown = ({
     const getFormattedMarkdown = (stringToFormat: string, index: number): ReactJSX.Element => (
         <ReactMarkdown
             key={`${hashString(stringToFormat)}-${index}`}
-            rehypePlugins={[rehypeRaw, rehypeSlug]}
+            // Sanitize after parsing raw HTML, since LLM output is untrusted. Slug runs last so heading ids survive.
+            rehypePlugins={[rehypeRaw, rehypeSanitize, rehypeSlug]}
             remarkPlugins={[remarkGfm]}
             components={{
                 code: (codeProps) => {
