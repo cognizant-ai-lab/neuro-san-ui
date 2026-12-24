@@ -128,14 +128,14 @@ describe("Snackbar Component", () => {
         renderSnackbar({autoHideDuration: 3000})
 
         const progress = screen.getByTestId("test-id-snackbar-progress")
-        expect(getComputedStyle(progress).animation).toContain("3000ms")
+        expect(getComputedStyle(progress).animation).toContain("3s linear")
         expect(getComputedStyle(progress).backgroundImage).toContain("linear-gradient")
     })
 
     it("falls back to notistack's default duration for the countdown line", () => {
         renderSnackbar()
 
-        expect(getComputedStyle(screen.getByTestId("test-id-snackbar-progress")).animation).toContain("5000ms")
+        expect(getComputedStyle(screen.getByTestId("test-id-snackbar-progress")).animation).toContain("5s linear")
     })
 
     it.each([
@@ -182,8 +182,11 @@ describe("Snackbar Component", () => {
         expect(computed.backgroundColor).toBe(SHEEN_LIGHT.sheen.glassBg)
         expect(computed.borderRadius).toBe(`${SHEEN_RADIUS}px`)
 
-        // Depth comes from the shared glass shadow (specular top edge + soft drop shadow)
-        expect(computed.boxShadow.replaceAll(/\s/gu, "")).toBe((glass.boxShadow as string).replaceAll(/\s/gu, ""))
+        // Depth comes from the shared glass shadow (specular top edge + soft drop shadow).
+        // Serialize the expected value through the DOM so both sides use the same canonical form.
+        const expected = document.createElement("div")
+        expected.style.boxShadow = glass.boxShadow as string
+        expect(computed.boxShadow).toBe(expected.style.boxShadow)
     })
 
     it("switches to the dark glass background in dark mode", () => {

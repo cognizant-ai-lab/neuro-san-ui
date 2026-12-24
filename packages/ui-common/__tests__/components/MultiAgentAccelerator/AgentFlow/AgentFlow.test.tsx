@@ -600,17 +600,17 @@ describe("AgentFlow", () => {
             // agent1 is active so should be highlighted
             const agent1NodeBody = screen.getByTestId(AGENT_1)
             const computedStyleAgent1 = window.getComputedStyle(agent1NodeBody)
-            expect(computedStyleAgent1.animation).toMatch(/animation-\w+ 2s infinite/u)
+            expect(computedStyleAgent1.animation).toMatch(/^2s infinite animation-\w+$/u)
 
             // agent2 is not "active" so should not have the pulsing animation (or any animation in fact)
             const agent2NodeBody = screen.getByTestId(AGENT_2)
             const computedStyleAgent2 = window.getComputedStyle(agent2NodeBody)
-            expect(computedStyleAgent2.animation).toBe("")
+            expect(computedStyleAgent2.animation).toBe("none")
 
             // agent3 is active so should be highlighted
             const agent3NodeBody = screen.getByTestId(AGENT_3)
             const computedStyleAgent3 = window.getComputedStyle(agent3NodeBody)
-            expect(computedStyleAgent3.animation).toMatch(/animation-\w+ 2s infinite/u)
+            expect(computedStyleAgent3.animation).toMatch(/^2s infinite animation-\w+$/u)
         })
 
         it("Should handle isAwaitingLlm prop correctly", () => {
@@ -772,7 +772,9 @@ describe("AgentFlow", () => {
             ]
 
             const {rerender, container} = renderAgentFlowComponent({currentConversations: conversations})
-            expect(window.getComputedStyle(screen.getByTestId(AGENT_1)).animation).toMatch(/animation-\w+ 2s infinite/u)
+            expect(window.getComputedStyle(screen.getByTestId(AGENT_1)).animation).toMatch(
+                /^2s infinite animation-\w+$/u
+            )
 
             // Streaming complete
             rerender(
@@ -785,7 +787,7 @@ describe("AgentFlow", () => {
             )
 
             verifyAgentNodes(container)
-            expect(window.getComputedStyle(screen.getByTestId(AGENT_1)).animation).toBe("")
+            expect(window.getComputedStyle(screen.getByTestId(AGENT_1)).animation).toBe("none")
             expect(ThoughtBubbles).toHaveBeenLastCalledWith(expect.objectContaining({conversations: null}), undefined)
         })
     })
