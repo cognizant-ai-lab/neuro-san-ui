@@ -56,6 +56,7 @@ describe("Providers controller", () => {
         {endpoint: undefined, expectedUrl: `${OPENAI_DEFAULT_ENDPOINT}/models`},
         {endpoint: "", expectedUrl: `${OPENAI_DEFAULT_ENDPOINT}/models`},
         {endpoint: "https://router.example.com/v1", expectedUrl: "https://router.example.com/v1/models"},
+        {endpoint: "https://router.example.com/v1//", expectedUrl: "https://router.example.com/v1/models"},
     ])(
         "should test an OpenAI key against $expectedUrl when the endpoint is $endpoint",
         async ({endpoint, expectedUrl}) => {

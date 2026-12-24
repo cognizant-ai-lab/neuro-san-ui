@@ -72,7 +72,8 @@ export const OPENAI_DEFAULT_ENDPOINT = "https://api.openai.com/v1"
  * @param endpoint The API base URL. Defaults to OpenAI's.
  */
 export const isOpenAIKeyValid = (key: string, endpoint?: string): Promise<KeyValidationResult> =>
-    validateKey(`${endpoint || OPENAI_DEFAULT_ENDPOINT}/models`, {
+    // Drops trailing slashes from the base URL, so "https://router/v1/" calls "https://router/v1/models"
+    validateKey(`${(endpoint || OPENAI_DEFAULT_ENDPOINT).replace(/\/+$/u, "")}/models`, {
         Accept: "application/json",
         Authorization: `Bearer ${key}`,
     })

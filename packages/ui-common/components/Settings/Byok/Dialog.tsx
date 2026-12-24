@@ -20,12 +20,12 @@ import {FC} from "react"
 
 import {LLMProvider} from "../../../state/Settings"
 import {MUIDialog} from "../../Common/MUIDialog"
-import {ByokInputs} from "./ByokInputs"
 import {ByokStorageTooltip} from "./ByokStorageTooltip"
 import {ByokUnsavedChangesModal} from "./ByokUnsavedChangesModal"
-import {useByokKeyManager} from "./useByokKeyManager"
+import {Inputs} from "./Inputs"
+import {useKeyManager} from "./useKeyManager"
 
-export interface ByokDialogProps {
+export interface DialogProps {
     /** Base ID for DOM and test references. */
     readonly id: string
     /** Whether the dialog is open. Defaults to true. */
@@ -47,12 +47,11 @@ export interface ByokDialogProps {
  * @param props.supportedProviders Optional filter for supported providers
  * @return BYOK dialog element
  */
-export const ByokDialog: FC<ByokDialogProps> = ({id, isOpen = true, onClose, supportedProviders}) => {
+export const Dialog: FC<DialogProps> = ({id, isOpen = true, onClose, supportedProviders}) => {
     const {
         activeConfigs,
         apiEndpoints,
         apiKeys,
-        getKeyConflict,
         handleClose,
         handleDiscard,
         handleEndpointChange,
@@ -62,7 +61,7 @@ export const ByokDialog: FC<ByokDialogProps> = ({id, isOpen = true, onClose, sup
         keyFailures,
         persistKey,
         showUnsavedChangesModal,
-    } = useByokKeyManager({onClose, supportedProviders})
+    } = useKeyManager({onClose, supportedProviders})
 
     return (
         <>
@@ -89,11 +88,10 @@ export const ByokDialog: FC<ByokDialogProps> = ({id, isOpen = true, onClose, sup
                     </Box>
                 }
             >
-                <ByokInputs
+                <Inputs
                     apiEndpoints={apiEndpoints}
                     apiKeys={apiKeys}
                     configs={activeConfigs}
-                    getKeyConflict={getKeyConflict}
                     id={id}
                     keyFailures={keyFailures}
                     onEndpointChange={handleEndpointChange}

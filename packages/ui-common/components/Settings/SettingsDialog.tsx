@@ -37,7 +37,7 @@ import {MUIDialog} from "../Common/MUIDialog"
 import {NotificationType, sendNotification} from "../Common/notification"
 import {StatusLight} from "../Common/StatusLight"
 import {CustomerLogo} from "../Logo/CustomerLogo"
-import {ByokInputs, ByokStorageTooltip, ByokUnsavedChangesModal, useByokKeyManager} from "./Byok"
+import {ByokStorageTooltip, ByokUnsavedChangesModal, Inputs, useKeyManager} from "./Byok"
 import {useCheckmarkFade} from "./FadingCheckmark"
 import {PublishSettings} from "./PublishSettings"
 import {Section, SettingsSectionTitle, SettingsSubsection, SubSection, SubSectionBody} from "./SettingsLayout"
@@ -143,7 +143,6 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({id, isOpen, logoService
         activeConfigs: apiKeyConfigs,
         apiEndpoints,
         apiKeys,
-        getKeyConflict,
         handleClose: handleSettingsClose,
         clearDrafts: clearKeyDrafts,
         handleDiscard: handleDiscardUnsavedKeys,
@@ -154,7 +153,7 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({id, isOpen, logoService
         keyFailures,
         persistKey,
         showUnsavedChangesModal,
-    } = useByokKeyManager({onClose})
+    } = useKeyManager({onClose})
 
     // Native names setting
     const useNativeNames = useSettingsStore((state) => state.settings.appearance.useNativeNames)
@@ -483,12 +482,11 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({id, isOpen, logoService
                 <ByokStorageTooltip />
             </Box>
             <SettingsSubsection title="LLM Providers">
-                <ByokInputs
+                <Inputs
                     key={keyInputVersion}
                     apiEndpoints={apiEndpoints}
                     apiKeys={apiKeys}
                     configs={apiKeyConfigs}
-                    getKeyConflict={getKeyConflict}
                     id={id}
                     keyFailures={keyFailures}
                     onEndpointChange={handleEndpointChange}
