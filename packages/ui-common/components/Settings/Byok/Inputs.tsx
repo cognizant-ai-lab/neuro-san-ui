@@ -19,21 +19,21 @@ import {FC} from "react"
 
 import {KeyValidationFailure} from "../../../controller/llm/Providers"
 import {getApiKey, LLMProvider} from "../../../state/Settings"
-import {ByokErrorBanner, ByokKeyFailure} from "./ByokErrorBanner"
-import {ByokKeyInput} from "./ByokKeyInput"
-import {ApiEndpointsMap, ApiKeysMap, ByokProviderItem, PersistKey} from "./useByokKeyManager"
+import {ErrorBanner, KeyFailure} from "./ErrorBanner"
+import {KeyInput} from "./KeyInput"
+import {ApiEndpointsMap, ApiKeysMap, PersistKey, ProviderItem} from "./useKeyManager"
 
-export interface ByokInputsProps {
+export interface InputsProps {
     /** Persisted endpoint URLs to display in inputs. */
     readonly apiEndpoints: ApiEndpointsMap
     /** Persisted API keys map to display in inputs. */
     readonly apiKeys: ApiKeysMap | undefined
     /** Active provider input configurations. */
-    readonly configs: readonly ByokProviderItem[]
+    readonly configs: readonly ProviderItem[]
     /** Base ID for DOM and testing references. */
     readonly id: string
     /** Current test failures to display in error banner. */
-    readonly keyFailures: readonly ByokKeyFailure[]
+    readonly keyFailures: readonly KeyFailure[]
     /** Callback when an endpoint URL input value changes. */
     readonly onEndpointChange: (vendor: LLMProvider, value: string) => void
     /** Callback when a key validation test produces a result. */
@@ -59,7 +59,7 @@ export interface ByokInputsProps {
  * @param props.onValueChange Handler when key input draft text changes
  * @return Rendered BYOK inputs list with error banner
  */
-export const ByokInputs: FC<ByokInputsProps> = ({
+export const Inputs: FC<InputsProps> = ({
     apiEndpoints,
     apiKeys,
     configs,
@@ -71,14 +71,14 @@ export const ByokInputs: FC<ByokInputsProps> = ({
     onValueChange,
 }) => (
     <>
-        <ByokErrorBanner
+        <ErrorBanner
             failures={keyFailures}
             id={`${id}-api-key-error-banner`}
         />
         <Box sx={{display: "flex", flexDirection: "column", alignItems: "center", gap: 1.5, mt: 1, width: "100%"}}>
             {configs.map(
                 ({checkmark, endpointTooltip, hasEndpoint, idSuffix, logo, onTest, placeholder, tooltip, vendor}) => (
-                    <ByokKeyInput
+                    <KeyInput
                         checkmark={checkmark}
                         endpointTooltip={endpointTooltip}
                         forgetKey={() => onPersistKey(vendor, "", "", checkmark, 0)}

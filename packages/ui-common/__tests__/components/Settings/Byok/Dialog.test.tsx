@@ -21,7 +21,7 @@ import {JSX as ReactJSX, useState} from "react"
 
 import {withStrictMocks} from "../../../../../../__tests__/common/strictMocks"
 import {mockFetch} from "../../../../../../__tests__/common/TestUtils"
-import {ByokDialog} from "../../../../components/Settings/Byok/ByokDialog"
+import {Dialog} from "../../../../components/Settings/Byok/Dialog"
 import {getApiKey, LLMProvider, useSettingsStore} from "../../../../state/Settings"
 
 // Fading checkmark behavior is covered by FadingCheckmark.test.tsx.
@@ -33,7 +33,7 @@ vi.mock("../../../../components/Settings/FadingCheckmark", () => ({
 const TEST_API_KEY = "test-api-key-123"
 const ROUTER_ENDPOINT = "https://router.example.com/v1"
 
-const ByokThemeControls = (): ReactJSX.Element => {
+const ThemeControls = (): ReactJSX.Element => {
     const {mode, setMode} = useColorScheme()
     const [isOpen, setIsOpen] = useState<boolean>(false)
     return (
@@ -50,7 +50,7 @@ const ByokThemeControls = (): ReactJSX.Element => {
             >
                 Open API keys
             </button>
-            <ByokDialog
+            <Dialog
                 id="test-byok-theme-dialog"
                 isOpen={isOpen}
                 onClose={() => setIsOpen(false)}
@@ -59,7 +59,7 @@ const ByokThemeControls = (): ReactJSX.Element => {
     )
 }
 
-describe("ByokDialog", () => {
+describe("Dialog", () => {
     withStrictMocks()
 
     let user: UserEvent
@@ -75,8 +75,8 @@ describe("ByokDialog", () => {
         global.fetch = originalFetch
     })
 
-    it("renders ByokDialog with API key inputs", () => {
-        render(<ByokDialog id="test-byok-dialog" />)
+    it("renders Dialog with API key inputs", () => {
+        render(<Dialog id="test-byok-dialog" />)
 
         expect(screen.getByText("API Keys")).toBeInTheDocument()
         expect(screen.getByTestId("test-byok-dialog-openai-input")).toBeInTheDocument()
@@ -84,7 +84,7 @@ describe("ByokDialog", () => {
     })
 
     it("shows help while hovering each info icon, including the router's base URL", async () => {
-        render(<ByokDialog id="test-byok-dialog" />)
+        render(<Dialog id="test-byok-dialog" />)
         // One per provider, plus one for the router's base URL
         const infoIcons = screen.getAllByLabelText("setting information")
         expect(infoIcons).toHaveLength(5)
@@ -101,7 +101,7 @@ describe("ByokDialog", () => {
         global.fetch = mockFetch({}, true)
 
         render(
-            <ByokDialog
+            <Dialog
                 id="test-byok-dialog"
                 isOpen={true}
             />
@@ -172,7 +172,7 @@ describe("ByokDialog", () => {
 
         it("tests the router key against its URL and saves both", async () => {
             global.fetch = mockFetch({}, true)
-            render(<ByokDialog id="test-byok-dialog" />)
+            render(<Dialog id="test-byok-dialog" />)
 
             await saveRouter(ROUTER_KEY, ROUTER_ENDPOINT)
 
@@ -184,7 +184,7 @@ describe("ByokDialog", () => {
 
         it("trims spaces but keeps a trailing slash on the router URL when leaving the field", async () => {
             global.fetch = mockFetch({}, true)
-            render(<ByokDialog id="test-byok-dialog" />)
+            render(<Dialog id="test-byok-dialog" />)
 
             await saveRouter(ROUTER_KEY, `  ${ROUTER_ENDPOINT}/  `)
 
@@ -219,7 +219,7 @@ describe("ByokDialog", () => {
             if (savedKey) {
                 storeKey("LLM Router")
             }
-            render(<ByokDialog id="test-byok-dialog" />)
+            render(<Dialog id="test-byok-dialog" />)
 
             await setup()
 
@@ -230,7 +230,7 @@ describe("ByokDialog", () => {
         it("shows the error and saves nothing when the router rejects the key", async () => {
             // The router answers the key test with a 401
             global.fetch = mockFetch({error: {message: "Invalid API key"}}, false, 401)
-            render(<ByokDialog id="test-byok-dialog" />)
+            render(<Dialog id="test-byok-dialog" />)
 
             await saveRouter(ROUTER_KEY, ROUTER_ENDPOINT)
 
@@ -262,7 +262,7 @@ describe("ByokDialog", () => {
             const onCloseMock = vi.fn()
             storeKey("LLM Router")
             render(
-                <ByokDialog
+                <Dialog
                     id="test-byok-dialog"
                     onClose={onCloseMock}
                 />
@@ -288,7 +288,7 @@ describe("ByokDialog", () => {
             if (saved) {
                 storeKey("LLM Router")
             }
-            render(<ByokDialog id="test-byok-dialog" />)
+            render(<Dialog id="test-byok-dialog" />)
 
             expect(getRouterUrlInput()).toHaveValue(value)
         })
@@ -302,7 +302,7 @@ describe("ByokDialog", () => {
                     storeKey("LLM Router")
                 }
                 render(
-                    <ByokDialog
+                    <Dialog
                         id="test-byok-dialog"
                         onClose={onCloseMock}
                     />
@@ -327,7 +327,7 @@ describe("ByokDialog", () => {
             const onCloseMock = vi.fn()
             storeKey("OpenAI")
             render(
-                <ByokDialog
+                <Dialog
                     id="test-byok-dialog"
                     onClose={onCloseMock}
                 />
@@ -353,7 +353,7 @@ describe("ByokDialog", () => {
 
         it("saves an OpenAI key and a router key together", async () => {
             global.fetch = mockFetch({}, true)
-            render(<ByokDialog id="test-byok-dialog" />)
+            render(<Dialog id="test-byok-dialog" />)
             const openAIRow = screen.getByTestId("test-byok-dialog-openai-input")
 
             await typeOpenAIKey()
@@ -369,7 +369,7 @@ describe("ByokDialog", () => {
             global.fetch = mockFetch({}, true)
             const onCloseMock = vi.fn()
             render(
-                <ByokDialog
+                <Dialog
                     id="test-byok-dialog"
                     onClose={onCloseMock}
                 />
@@ -396,7 +396,7 @@ describe("ByokDialog", () => {
             )
             const onCloseMock = vi.fn()
             render(
-                <ByokDialog
+                <Dialog
                     id="test-byok-dialog"
                     onClose={onCloseMock}
                 />
@@ -428,7 +428,7 @@ describe("ByokDialog", () => {
         const onCloseMock = vi.fn()
 
         render(
-            <ByokDialog
+            <Dialog
                 id="test-byok-dialog"
                 isOpen={true}
                 onClose={onCloseMock}
@@ -446,7 +446,7 @@ describe("ByokDialog", () => {
         const onCloseMock = vi.fn()
 
         render(
-            <ByokDialog
+            <Dialog
                 id="test-byok-dialog"
                 isOpen={true}
                 onClose={onCloseMock}
@@ -473,7 +473,7 @@ describe("ByokDialog", () => {
         const onCloseMock = vi.fn()
 
         render(
-            <ByokDialog
+            <Dialog
                 id="test-byok-dialog"
                 isOpen={true}
                 onClose={onCloseMock}
@@ -501,7 +501,7 @@ describe("ByokDialog", () => {
         const onCloseMock = vi.fn()
 
         render(
-            <ByokDialog
+            <Dialog
                 id="test-byok-dialog"
                 isOpen={true}
                 onClose={onCloseMock}
@@ -526,7 +526,7 @@ describe("ByokDialog", () => {
 
     it("filters providers when supportedProviders prop is passed", () => {
         render(
-            <ByokDialog
+            <Dialog
                 id="test-byok-dialog"
                 isOpen={true}
                 supportedProviders={new Set(["Anthropic"])}
@@ -541,7 +541,7 @@ describe("ByokDialog", () => {
         global.fetch = mockFetch({}, true)
 
         render(
-            <ByokDialog
+            <Dialog
                 id="test-byok-dialog"
                 isOpen={true}
             />
@@ -571,7 +571,7 @@ describe("ByokDialog", () => {
         global.fetch = mockFetch({error: {message: "Invalid API key"}}, false, 401)
 
         render(
-            <ByokDialog
+            <Dialog
                 id="test-byok-dialog"
                 isOpen={true}
             />
@@ -597,7 +597,7 @@ describe("ByokDialog", () => {
         global.fetch = mockFetch({error: {message: "Invalid replacement key"}}, false, 401)
         const onClose = vi.fn()
         render(
-            <ByokDialog
+            <Dialog
                 id="invalid-key"
                 onClose={onClose}
             />
@@ -629,7 +629,7 @@ describe("ByokDialog", () => {
                     resolveRequest = resolve
                 })
         )
-        const {unmount} = render(<ByokDialog id="unmounted-key" />)
+        const {unmount} = render(<Dialog id="unmounted-key" />)
         const row = screen.getByTestId("unmounted-key-openai-input")
         await user.click(within(row).getByPlaceholderText("sk-..."))
         await user.paste("sk-proj-example")
@@ -652,7 +652,7 @@ describe("ByokDialog", () => {
         )
         const onClose = vi.fn()
         render(
-            <ByokDialog
+            <Dialog
                 id="pending-key"
                 onClose={onClose}
             />
@@ -682,7 +682,7 @@ describe("ByokDialog", () => {
         ["google", "AQ....", "google-example-key"],
     ])("checks %s keys when saving", async (provider, placeholder, key) => {
         global.fetch = mockFetch({}, true)
-        render(<ByokDialog id="provider-key" />)
+        render(<Dialog id="provider-key" />)
         const row = screen.getByTestId(`provider-key-${provider}-input`)
         await user.click(within(row).getByPlaceholderText(placeholder))
         await user.paste(key)
@@ -699,7 +699,7 @@ describe("ByokDialog", () => {
                     resolveRequest = resolve
                 })
         )
-        render(<ByokDialog id="stale-test" />)
+        render(<Dialog id="stale-test" />)
         const row = screen.getByTestId("stale-test-openai-input")
         const input = within(row).getByPlaceholderText("sk-...")
         await user.click(input)
@@ -726,7 +726,7 @@ describe("ByokDialog", () => {
         )
         const onClose = vi.fn()
         render(
-            <ByokDialog
+            <Dialog
                 id="duplicate-save"
                 onClose={onClose}
             />
@@ -758,7 +758,7 @@ describe("ByokDialog", () => {
                     resolveRequest = resolve
                 })
         )
-        render(<ByokDialog id="forget-pending" />)
+        render(<Dialog id="forget-pending" />)
         const row = screen.getByTestId("forget-pending-openai-input")
         const input = within(row).getByPlaceholderText("sk-...")
         await user.clear(input)
@@ -780,7 +780,7 @@ describe("ByokDialog", () => {
         "offers Save anyway after provider validation fails through %s",
         async (action) => {
             global.fetch = mockFetch({error: {message: "Key rejected"}}, false, 401)
-            render(<ByokDialog id="restricted-key" />)
+            render(<Dialog id="restricted-key" />)
             const row = screen.getByTestId("restricted-key-openai-input")
             const key = "sk-proj-example-sk-payload"
             await user.click(within(row).getByPlaceholderText("sk-..."))
@@ -806,7 +806,7 @@ describe("ByokDialog", () => {
         const theme = createTheme({palette: {mode}})
         render(
             <ThemeProvider theme={theme}>
-                <ByokDialog id="test-byok-dark-dialog" />
+                <Dialog id="test-byok-dark-dialog" />
             </ThemeProvider>
         )
 
@@ -829,7 +829,7 @@ describe("ByokDialog", () => {
                 defaultMode="dark"
                 noSsr={true}
             >
-                <ByokThemeControls />
+                <ThemeControls />
             </ThemeProvider>
         )
 

@@ -18,11 +18,7 @@ import * as z from "zod"
 
 import {withStrictMocks} from "../../../../../../__tests__/common/strictMocks"
 import {BYOK} from "../../../../components/MultiAgentAccelerator/Schema/SlyData"
-import {
-    buildLlmConfig,
-    getSupportedLlmProviders,
-    isMissingApiKey,
-} from "../../../../components/Settings/Byok/ByokLlmConfig"
+import {buildLlmConfig, getSupportedLlmProviders, isMissingApiKey} from "../../../../components/Settings/Byok/LlmConfig"
 import {LLM_PROVIDER_DEFINITIONS, LLMProvider} from "../../../../state/Settings"
 
 const ROUTER_URL = "https://router.example.com/v1"
@@ -46,7 +42,7 @@ const savedKeys = (providers: readonly LLMProvider[]) =>
         providers.map((provider) => [provider, {expiresAt: Number.MAX_SAFE_INTEGER, value: `${provider} key`}])
     )
 
-describe("ByokLlmConfig", () => {
+describe("LlmConfig", () => {
     withStrictMocks()
 
     describe("getSupportedLlmProviders", () => {

@@ -21,7 +21,7 @@ import InfoTip from "../InfoTip"
 /** A logo image URL, or an icon component. */
 export type ProviderLogo = string | ComponentType<SvgIconProps>
 
-interface ByokKeyInputProps {
+interface KeyInputProps {
     /** Checkmark shown after the key is saved. */
     readonly checkmark: ReturnType<typeof useCheckmarkFade>
     readonly forgetKey: () => void
@@ -52,7 +52,7 @@ interface ByokKeyInputProps {
  * For vendors with `hasEndpoint`, like an LLM router, it also takes the endpoint URL that the key is tested and
  * saved with.
  */
-export const ByokKeyInput: FC<ByokKeyInputProps> = ({
+export const KeyInput: FC<KeyInputProps> = ({
     checkmark,
     endpointTooltip,
     forgetKey,

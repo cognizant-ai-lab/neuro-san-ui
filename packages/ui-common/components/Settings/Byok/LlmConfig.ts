@@ -16,7 +16,7 @@ limitations under the License.
 
 import {getApiKey, LLM_PROVIDER_DEFINITIONS, LLM_PROVIDERS, LLMProvider} from "../../../state/Settings"
 import {BYOK} from "../../MultiAgentAccelerator/Schema/SlyData"
-import {ApiEndpointsMap, ApiKeysMap} from "./useByokKeyManager"
+import {ApiEndpointsMap, ApiKeysMap} from "./useKeyManager"
 
 /**
  * The llm_config fields a network has to take for a provider's key to be sent.

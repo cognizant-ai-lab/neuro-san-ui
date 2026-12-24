@@ -29,8 +29,8 @@ import {
 import {API_KEYS_TTL_MS, getApiKey, isLlmRouter, LLMProvider, useSettingsStore} from "../../../state/Settings"
 import {isDarkMode} from "../../../Theme/Theme"
 import {useCheckmarkFade} from "../FadingCheckmark"
-import {ByokKeyFailure} from "./ByokErrorBanner"
-import {ProviderLogo} from "./ByokKeyInput"
+import {KeyFailure} from "./ErrorBanner"
+import {ProviderLogo} from "./KeyInput"
 
 type CheckmarkFade = ReturnType<typeof useCheckmarkFade>
 export type ApiKeysMap = Parameters<typeof getApiKey>[0]
@@ -94,7 +94,7 @@ const PROVIDER_DEFINITIONS: readonly LLMProviderDefinition[] = [
     },
 ]
 
-export interface ByokProviderItem {
+export interface ProviderItem {
     /** Checkmark fade controller for save indicator. */
     readonly checkmark: CheckmarkFade
     /** Text shown when hovering the endpoint URL's info icon. */
@@ -115,16 +115,16 @@ export interface ByokProviderItem {
     readonly vendor: LLMProvider
 }
 
-export interface UseByokKeyManagerProps {
+export interface UseKeyManagerProps {
     /** Callback invoked when the parent dialog closes. */
     readonly onClose?: () => void
     /** Optional filter for supported providers. */
     readonly supportedProviders?: ReadonlySet<LLMProvider>
 }
 
-export interface UseByokKeyManagerReturn {
+export interface UseKeyManagerReturn {
     /** Active provider input configurations. */
-    readonly activeConfigs: readonly ByokProviderItem[]
+    readonly activeConfigs: readonly ProviderItem[]
     /** Persisted endpoint URLs from settings store. */
     readonly apiEndpoints: ApiEndpointsMap
     /** Persisted API keys from settings store. */
@@ -143,7 +143,7 @@ export interface UseByokKeyManagerReturn {
     /** Handler for updating draft key values when inputs change. */
     readonly handleValueChange: (vendor: LLMProvider, value: string) => void
     /** Current validation failures for active providers. */
-    readonly keyFailures: readonly ByokKeyFailure[]
+    readonly keyFailures: readonly KeyFailure[]
     /** Persists a single API key, and its endpoint URL, to settings store. */
     readonly persistKey: PersistKey
     /** Whether the unsaved changes confirmation modal is currently visible. */
@@ -159,7 +159,7 @@ export interface UseByokKeyManagerReturn {
  * @param props.supportedProviders Optional filter for supported providers
  * @return State and callbacks for managing BYOK inputs and confirmation modal
  */
-export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManagerProps): UseByokKeyManagerReturn => {
+export const useKeyManager = ({onClose, supportedProviders}: UseKeyManagerProps): UseKeyManagerReturn => {
     const theme = useTheme()
     const {mode, systemMode} = useColorScheme()
     const openAIKeyCheckmark = useCheckmarkFade()
@@ -171,7 +171,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
     const apiEndpoints = useSettingsStore((state) => state.settings.apiEndpoints)
     const updateSettings = useSettingsStore((state) => state.updateSettings)
 
-    const [keyTestResults, setKeyTestResults] = useState<Partial<Record<LLMProvider, ByokKeyFailure | null>>>({})
+    const [keyTestResults, setKeyTestResults] = useState<Partial<Record<LLMProvider, KeyFailure | null>>>({})
     const currentDraftsRef = useRef<Record<string, string>>({})
     const currentEndpointDraftsRef = useRef<Record<string, string>>({})
     const savingKeysRef = useRef(
@@ -203,7 +203,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
 
     const darkMode = isDarkMode(mode ?? theme.palette.mode, systemMode)
 
-    const providerItems: readonly ByokProviderItem[] = useMemo(
+    const providerItems: readonly ProviderItem[] = useMemo(
         () =>
             PROVIDER_DEFINITIONS.map((def) => ({
                 checkmark: checkmarks[def.vendor],
@@ -320,7 +320,7 @@ export const useByokKeyManager = ({onClose, supportedProviders}: UseByokKeyManag
         }))
     }, [])
 
-    const keyFailures: readonly ByokKeyFailure[] = useMemo(
+    const keyFailures: readonly KeyFailure[] = useMemo(
         () =>
             activeConfigs.flatMap(({vendor}) => {
                 const failure = keyTestResults[vendor]
