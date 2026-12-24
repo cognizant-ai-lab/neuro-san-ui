@@ -20,9 +20,9 @@ import {FC} from "react"
 
 import {LLMProvider} from "../../../state/Settings"
 import {MUIDialog} from "../../Common/MUIDialog"
-import {ByokStorageTooltip} from "./ByokStorageTooltip"
-import {ByokUnsavedChangesModal} from "./ByokUnsavedChangesModal"
 import {Inputs} from "./Inputs"
+import {StorageTooltip} from "./StorageTooltip"
+import {UnsavedChangesModal} from "./UnsavedChangesModal"
 import {useKeyManager} from "./useKeyManager"
 
 export interface DialogProps {
@@ -66,7 +66,7 @@ export const Dialog: FC<DialogProps> = ({id, isOpen = true, onClose, supportedPr
     return (
         <>
             {showUnsavedChangesModal ? (
-                <ByokUnsavedChangesModal
+                <UnsavedChangesModal
                     id={id}
                     onDiscard={handleDiscard}
                     onSave={handleSave}
@@ -84,7 +84,7 @@ export const Dialog: FC<DialogProps> = ({id, isOpen = true, onClose, supportedPr
                 title={
                     <Box sx={{display: "flex", alignItems: "center", gap: 1}}>
                         <Typography variant="h6">API Keys</Typography>
-                        <ByokStorageTooltip />
+                        <StorageTooltip />
                     </Box>
                 }
             >

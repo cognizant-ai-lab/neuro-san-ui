@@ -19,7 +19,7 @@ import {FC} from "react"
 
 import {ConfirmationModal} from "../../Common/ConfirmationModal"
 
-export interface ByokUnsavedChangesModalProps {
+export interface UnsavedChangesModalProps {
     /** Optional styles for the dialog root. */
     readonly dialogSx?: SxProps
     /** Base element ID for DOM and testing references. */
@@ -44,13 +44,7 @@ export interface ByokUnsavedChangesModalProps {
  * @param props.onSave Callback to save unsaved changes and proceed
  * @return Confirmation modal element, or null if not open
  */
-export const ByokUnsavedChangesModal: FC<ByokUnsavedChangesModalProps> = ({
-    dialogSx,
-    id,
-    isOpen = true,
-    onDiscard,
-    onSave,
-}) => {
+export const UnsavedChangesModal: FC<UnsavedChangesModalProps> = ({dialogSx, id, isOpen = true, onDiscard, onSave}) => {
     if (!isOpen) {
         return null
     }

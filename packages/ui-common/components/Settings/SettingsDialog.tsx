@@ -37,7 +37,7 @@ import {MUIDialog} from "../Common/MUIDialog"
 import {NotificationType, sendNotification} from "../Common/notification"
 import {StatusLight} from "../Common/StatusLight"
 import {CustomerLogo} from "../Logo/CustomerLogo"
-import {ByokStorageTooltip, ByokUnsavedChangesModal, Inputs, useKeyManager} from "./Byok"
+import {Inputs, StorageTooltip, UnsavedChangesModal, useKeyManager} from "./Byok"
 import {useCheckmarkFade} from "./FadingCheckmark"
 import {PublishSettings} from "./PublishSettings"
 import {Section, SettingsSectionTitle, SettingsSubsection, SubSection, SubSectionBody} from "./SettingsLayout"
@@ -479,7 +479,7 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({id, isOpen, logoService
         <Section>
             <Box sx={{display: "flex", alignItems: "center", gap: theme.spacing(1)}}>
                 <SettingsSectionTitle>API Keys</SettingsSectionTitle>
-                <ByokStorageTooltip />
+                <StorageTooltip />
             </Box>
             <SettingsSubsection title="LLM Providers">
                 <Inputs
@@ -967,7 +967,7 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({id, isOpen, logoService
         <>
             {resetToDefaultSettingsOpen ? getConfirmationModal() : null}
             {showUnsavedChangesModal ? (
-                <ByokUnsavedChangesModal
+                <UnsavedChangesModal
                     dialogSx={unbrandedSx}
                     id={id}
                     onDiscard={handleDiscardUnsavedKeys}
