@@ -131,8 +131,10 @@ export const KeyInput: FC<KeyInputProps> = ({
     }
 
     const isModified = inputValue !== savedKey || endpointValue !== (savedEndpoint ?? "")
-    // Test and Save need a changed key, and the endpoint URL too for vendors that have one
-    const enableActions = Boolean(inputValue) && isModified && !isValidating && (!hasEndpoint || Boolean(endpointValue))
+    // Test needs a key, and the endpoint URL too for vendors that have one. Saved keys can be tested again.
+    const canTest = Boolean(inputValue) && !isValidating && (!hasEndpoint || Boolean(endpointValue))
+    // Save also needs the key or endpoint URL to have changed since the last save
+    const canSave = canTest && isModified
 
     // Sync with saved value changes - if the saved values change from outside
     useEffect(() => {
@@ -263,7 +265,7 @@ export const KeyInput: FC<KeyInputProps> = ({
                     statusValue={keyValidated === null ? "unknown" : keyValidated ? "green" : "red"}
                 />
                 <Button
-                    disabled={!enableActions}
+                    disabled={!canTest}
                     loading={isValidating}
                     onClick={handleOnTest}
                     size="small"
@@ -283,7 +285,7 @@ export const KeyInput: FC<KeyInputProps> = ({
                     }}
                     size="small"
                     variant="contained"
-                    disabled={!enableActions}
+                    disabled={!canSave}
                 >
                     Save
                 </Button>
@@ -342,7 +344,7 @@ export const KeyInput: FC<KeyInputProps> = ({
                     </Box>
                 </>
             ) : null}
-            {onSaveUnverified && enableActions ? (
+            {onSaveUnverified && canSave ? (
                 <Box sx={{gridColumn: "1 / -1", display: "flex", gap: 1, justifyContent: "flex-end"}}>
                     <Button
                         onClick={() => onResultChange?.(vendor, null)}
