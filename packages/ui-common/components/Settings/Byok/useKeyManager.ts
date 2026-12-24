@@ -329,7 +329,7 @@ export const useKeyManager = ({onClose, supportedProviders}: UseKeyManagerProps)
         [activeConfigs, keyTestResults]
     )
 
-    const getDirtyDrafts = useCallback(
+    const getUnsavedRows = useCallback(
         () =>
             activeConfigs.filter(({vendor}) => {
                 const key = draftKeys[vendor]
@@ -362,16 +362,16 @@ export const useKeyManager = ({onClose, supportedProviders}: UseKeyManagerProps)
     }, [clearDrafts, onClose])
 
     const handleClose = useCallback(() => {
-        if (getDirtyDrafts().length > 0) {
+        if (getUnsavedRows().length > 0) {
             setShowUnsavedChangesModal(true)
         } else {
             onClose?.()
         }
-    }, [getDirtyDrafts, onClose])
+    }, [getUnsavedRows, onClose])
 
     const handleSave = useCallback(async () => {
         const now = Date.now()
-        const drafts = getDirtyDrafts().map(({checkmark, vendor}) => ({
+        const drafts = getUnsavedRows().map(({checkmark, vendor}) => ({
             checkmark,
             endpoint: draftEndpoints[vendor] ?? "",
             key: draftKeys[vendor],
@@ -398,7 +398,7 @@ export const useKeyManager = ({onClose, supportedProviders}: UseKeyManagerProps)
             setDraftEndpoints({})
             onClose?.()
         }
-    }, [activeConfigs, getDirtyDrafts, draftEndpoints, draftKeys, persistKey, onClose])
+    }, [activeConfigs, getUnsavedRows, draftEndpoints, draftKeys, persistKey, onClose])
 
     return {
         activeConfigs,
