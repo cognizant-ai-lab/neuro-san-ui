@@ -36,9 +36,9 @@ interface KeyInputProps {
     readonly onSaveUnverified?: (key: string, endpoint: string) => Promise<boolean>
     readonly onTest: (key: string, endpoint: string) => Promise<KeyValidationResult>
     readonly onValueChange?: (vendor: LLMProvider, value: string) => void
-    /** Saved endpoint URL, if any. */
-    readonly savedEndpoint?: string
-    readonly savedKey: string
+    /** Endpoint URL, if any. */
+    readonly endpoint?: string
+    readonly apiKey: string
     readonly placeholder: string
     /** Help shown in the info icon at the end of the key line. */
     readonly tooltip: ReactNode
@@ -65,16 +65,16 @@ export const KeyInput: FC<KeyInputProps> = ({
     onSaveUnverified,
     onTest,
     onValueChange,
-    savedEndpoint,
-    savedKey,
+    endpoint,
+    apiKey,
     placeholder,
     tooltip,
     vendor,
 }) => {
     // Edits and unmounts invalidate a pending test, even if the same key is entered again.
     const ignoreTestResultRef = useRef(false)
-    const [inputValue, setInputValue] = useState<string>(savedKey ?? "")
-    const [endpointValue, setEndpointValue] = useState<string>(savedEndpoint ?? "")
+    const [inputValue, setInputValue] = useState<string>(apiKey ?? "")
+    const [endpointValue, setEndpointValue] = useState<string>(endpoint ?? "")
     const [keyValidated, setKeyValidated] = useState<null | boolean>(null)
     const [isValidating, setIsValidating] = useState<boolean>(false)
     const [confirmationDialogOpen, setConfirmationDialogOpen] = useState<boolean>(false)
@@ -130,26 +130,26 @@ export const KeyInput: FC<KeyInputProps> = ({
         }
     }
 
-    const isModified = inputValue !== savedKey || endpointValue !== (savedEndpoint ?? "")
+    const isModified = inputValue !== apiKey || endpointValue !== (endpoint ?? "")
     // Test needs a key, and the endpoint URL too for vendors that have one. Saved keys can be tested again.
     const canTest = Boolean(inputValue) && !isValidating && (!hasEndpoint || Boolean(endpointValue))
     // Save also needs the key or endpoint URL to have changed since the last save
     const canSave = canTest && isModified
 
-    // Sync with saved value changes - if the saved values change from outside
+    // Sync when the key or endpoint changes from outside
     useEffect(() => {
-        setInputValue(savedKey ?? "")
-        setEndpointValue(savedEndpoint ?? "")
+        setInputValue(apiKey ?? "")
+        setEndpointValue(endpoint ?? "")
         setKeyValidated(null)
         onResultChange?.(vendor, null)
-        onValueChange?.(vendor, savedKey ?? "")
+        onValueChange?.(vendor, apiKey ?? "")
         if (hasEndpoint) {
-            onEndpointChange?.(vendor, savedEndpoint)
+            onEndpointChange?.(vendor, endpoint)
         }
         return () => {
             ignoreTestResultRef.current = true
         }
-    }, [hasEndpoint, savedEndpoint, savedKey, vendor, onEndpointChange, onResultChange, onValueChange])
+    }, [hasEndpoint, endpoint, apiKey, vendor, onEndpointChange, onResultChange, onValueChange])
 
     const handleClearInput = () => {
         ignoreTestResultRef.current = true
@@ -293,7 +293,7 @@ export const KeyInput: FC<KeyInputProps> = ({
                     onClick={() => setConfirmationDialogOpen(true)}
                     size="small"
                     variant="contained"
-                    disabled={!savedKey || isValidating}
+                    disabled={!apiKey || isValidating}
                 >
                     Forget
                 </Button>

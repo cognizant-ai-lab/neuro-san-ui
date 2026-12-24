@@ -79,7 +79,9 @@ export const Inputs: FC<InputsProps> = ({
             {configs.map(
                 ({checkmark, endpointTooltip, hasEndpoint, idSuffix, logo, onTest, placeholder, tooltip, vendor}) => (
                     <KeyInput
+                        apiKey={getApiKey(apiKeys, vendor)}
                         checkmark={checkmark}
+                        endpoint={apiEndpoints[vendor]}
                         endpointTooltip={endpointTooltip}
                         forgetKey={() => onPersistKey(vendor, "", "", checkmark, 0)}
                         hasEndpoint={hasEndpoint}
@@ -97,8 +99,6 @@ export const Inputs: FC<InputsProps> = ({
                         onTest={onTest}
                         onValueChange={onValueChange}
                         placeholder={placeholder}
-                        savedEndpoint={apiEndpoints[vendor]}
-                        savedKey={getApiKey(apiKeys, vendor)}
                         tooltip={tooltip}
                         vendor={vendor}
                     />
