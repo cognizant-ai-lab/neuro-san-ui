@@ -1,3 +1,4 @@
+import {createTheme} from "@mui/material/styles"
 import {act, render, screen, waitFor} from "@testing-library/react"
 import {userEvent, UserEvent} from "@testing-library/user-event"
 
@@ -515,6 +516,23 @@ describe("NetworkEditorDock", () => {
         // The overlay is shown with its title and the in-flight prompt text
         expect(screen.getByText(APPLYING_TITLE)).toBeVisible()
         expect(screen.getByText(ELVES_PROMPT)).toBeInTheDocument()
+    })
+
+    it("shows the in-flight prompt and the abort details in secondary text", async () => {
+        mockInFlightDockApply()
+        const secondaryText = createTheme().palette.text.secondary
+
+        renderNetworkEditorDock()
+
+        await user.click(screen.getByPlaceholderText(PROMPT_PLACEHOLDER))
+        await user.paste(ELVES_PROMPT)
+        await user.click(screen.getByRole("button", {name: APPLY_BUTTON}))
+
+        expect(screen.getByText(ELVES_PROMPT)).toHaveStyle({color: secondaryText})
+
+        await user.click(screen.getByRole("button", {name: STOP_BUTTON}))
+
+        expect(screen.getByText(/in-progress update will be cancelled/iu)).toHaveStyle({color: secondaryText})
     })
 
     it("keeps the applying controls accessible with a long echoed prompt", async () => {
