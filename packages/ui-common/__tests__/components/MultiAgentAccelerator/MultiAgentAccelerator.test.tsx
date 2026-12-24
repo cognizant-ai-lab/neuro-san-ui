@@ -1585,6 +1585,25 @@ describe("MultiAgentAccelerator", () => {
             readonly expectedMissing: boolean
         }
 
+        // Mocks a BYOK network whose llm_config takes the given fields
+        const mockByokNetwork = (llmConfigFields: readonly string[] | undefined) =>
+            vi.mocked(getAgentFunction).mockResolvedValue({
+                function: {
+                    sly_data_schema: {
+                        type: "object",
+                        properties: {
+                            llm_config: {
+                                type: "object",
+                                properties: llmConfigFields
+                                    ? Object.fromEntries(llmConfigFields.map((field) => [field, {type: "string"}]))
+                                    : undefined,
+                            },
+                        },
+                        required: ["llm_config"],
+                    } satisfies z.infer<typeof BYOK>,
+                },
+            } satisfies FunctionResponse)
+
         it("is undefined for a permanent network", async () => {
             renderMultiAgentAccelerator()
 
@@ -1672,23 +1691,7 @@ describe("MultiAgentAccelerator", () => {
             {required: [], expectedMissing: false},
             {required: undefined, expectedMissing: false},
         ])("should handle networks that require BYOK for $required", async ({expectedMissing, required}) => {
-            vi.mocked(getAgentFunction).mockResolvedValue({
-                function: {
-                    sly_data_schema: {
-                        type: "object",
-                        properties: {
-                            llm_config: {
-                                type: "object",
-                                // Create a subkey for each provider in "required".
-                                properties: required
-                                    ? {...Object.fromEntries(required.map((key) => [key, {type: "string"}]))}
-                                    : undefined,
-                            },
-                        },
-                        required: ["llm_config"],
-                    } satisfies z.infer<typeof BYOK>,
-                },
-            } satisfies FunctionResponse)
+            mockByokNetwork(required)
 
             // Validate against schema. Mostly just to "test our test".
             BYOK.parse((await getAgentFunction(null, null, null)).function?.sly_data_schema)
@@ -1722,24 +1725,11 @@ describe("MultiAgentAccelerator", () => {
         })
 
         it("sends the saved keys the network takes in llm_config", async () => {
-            vi.mocked(getAgentFunction).mockResolvedValue({
-                function: {
-                    sly_data_schema: {
-                        type: "object",
-                        properties: {
-                            llm_config: {
-                                type: "object",
-                                properties: {
-                                    [LLM_PROVIDER_DEFINITIONS.Anthropic.keyField]: {type: "string"},
-                                    [LLM_PROVIDER_DEFINITIONS.OpenAI.keyField]: {type: "string"},
-                                    [LLM_PROVIDER_DEFINITIONS["LLM Router"].baseUrlField]: {type: "string"},
-                                },
-                            },
-                        },
-                        required: ["llm_config"],
-                    } satisfies z.infer<typeof BYOK>,
-                },
-            } satisfies FunctionResponse)
+            mockByokNetwork([
+                LLM_PROVIDER_DEFINITIONS.Anthropic.keyField,
+                LLM_PROVIDER_DEFINITIONS.OpenAI.keyField,
+                LLM_PROVIDER_DEFINITIONS["LLM Router"].baseUrlField,
+            ])
             useSettingsStore.getState().updateSettings({
                 apiEndpoints: {"LLM Router": "https://router.example.com/v1"},
                 apiKeys: {

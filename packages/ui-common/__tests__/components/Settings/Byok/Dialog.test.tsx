@@ -33,7 +33,7 @@ vi.mock("../../../../components/Settings/FadingCheckmark", () => ({
 const TEST_API_KEY = "test-api-key-123"
 const ROUTER_ENDPOINT = "https://router.example.com/v1"
 
-const ThemeControls = (): ReactJSX.Element => {
+const ByokThemeControls = (): ReactJSX.Element => {
     const {mode, setMode} = useColorScheme()
     const [isOpen, setIsOpen] = useState<boolean>(false)
     return (
@@ -886,7 +886,7 @@ describe("Dialog", () => {
                 defaultMode="dark"
                 noSsr={true}
             >
-                <ThemeControls />
+                <ByokThemeControls />
             </ThemeProvider>
         )
 
