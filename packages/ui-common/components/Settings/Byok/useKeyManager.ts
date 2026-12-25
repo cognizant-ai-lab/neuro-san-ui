@@ -64,7 +64,7 @@ const PROVIDER_DEFINITIONS: readonly LLMProviderDefinition[] = [
         idSuffix: "openai",
         onTest: isOpenAIKeyValid,
         placeholder: "sk-...",
-        tooltip: "API key for OpenAI.",
+        tooltip: "API key for OpenAI. Used instead of an LLM Router key when both are saved.",
         vendor: "OpenAI",
     },
     {
@@ -89,7 +89,9 @@ const PROVIDER_DEFINITIONS: readonly LLMProviderDefinition[] = [
         onTest: isOpenAIKeyValid,
         placeholder: "sk-...",
         endpointTooltip: "Base URL of the LLM router, ending in the API version, like /v1.",
-        tooltip: "API key for an LLM router that uses the OpenAI API format, such as LiteLLM, OpenRouter, or Otari.",
+        tooltip:
+            "API key for an LLM router that uses the OpenAI API format, such as LiteLLM, OpenRouter, or Otari. " +
+            "If an OpenAI key is also saved, the OpenAI key is used.",
         vendor: "LLM Router",
     },
 ]
