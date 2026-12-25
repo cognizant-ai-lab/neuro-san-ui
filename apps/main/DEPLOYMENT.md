@@ -18,7 +18,6 @@ supports Docker containers should be compatible.
   configuring networking.
 - A domain name and SSL certificate if you want to serve the UI over HTTPS (optional but recommended).
 - A backend instance of the Neuro SAN services that the UI can connect to.
-- A key for OpenAI API access
 
 ## Deployment Instructions
 
