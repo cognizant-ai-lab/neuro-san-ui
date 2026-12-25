@@ -70,7 +70,7 @@ import {
 } from "../../../generated/neuro-san/NeuroSanClient"
 import {AnnouncementId, useAnnouncementsStore} from "../../../state/Announcements"
 import {useAgentChatHistoryStore} from "../../../state/ChatHistory"
-import {ByokKeyField, LLM_PROVIDER_API_KEY_FIELD, useSettingsStore} from "../../../state/Settings"
+import {ByokKeyField, LLM_PROVIDER_DEFINITIONS, useSettingsStore} from "../../../state/Settings"
 import {TemporaryNetwork, useTempNetworksStore} from "../../../state/TemporaryNetworks"
 import {TourPromptState, useTourStore} from "../../../state/Tour"
 import {cleanUpAgentName} from "../../../utils/AgentName"
@@ -1585,6 +1585,25 @@ describe("MultiAgentAccelerator", () => {
             readonly expectedMissing: boolean
         }
 
+        // Mocks a BYOK network whose llm_config takes the given fields
+        const mockByokNetwork = (llmConfigFields: readonly string[] | undefined) =>
+            vi.mocked(getAgentFunction).mockResolvedValue({
+                function: {
+                    sly_data_schema: {
+                        type: "object",
+                        properties: {
+                            llm_config: {
+                                type: "object",
+                                properties: llmConfigFields
+                                    ? Object.fromEntries(llmConfigFields.map((field) => [field, {type: "string"}]))
+                                    : undefined,
+                            },
+                        },
+                        required: ["llm_config"],
+                    } satisfies z.infer<typeof BYOK>,
+                },
+            } satisfies FunctionResponse)
+
         it("is undefined for a permanent network", async () => {
             renderMultiAgentAccelerator()
 
@@ -1661,34 +1680,18 @@ describe("MultiAgentAccelerator", () => {
         })
 
         it.each<ByokTestCase>([
-            {required: [LLM_PROVIDER_API_KEY_FIELD["OpenAI"]], expectedMissing: true},
+            {required: [LLM_PROVIDER_DEFINITIONS["OpenAI"].keyField], expectedMissing: true},
             {
-                required: [LLM_PROVIDER_API_KEY_FIELD["OpenAI"], LLM_PROVIDER_API_KEY_FIELD["Anthropic"]],
+                required: [LLM_PROVIDER_DEFINITIONS["OpenAI"].keyField, LLM_PROVIDER_DEFINITIONS["Anthropic"].keyField],
                 expectedMissing: false,
             },
-            {required: [LLM_PROVIDER_API_KEY_FIELD["Anthropic"]], expectedMissing: false},
-            {required: [LLM_PROVIDER_API_KEY_FIELD["Google"]], expectedMissing: false},
+            {required: [LLM_PROVIDER_DEFINITIONS["Anthropic"].keyField], expectedMissing: false},
+            {required: [LLM_PROVIDER_DEFINITIONS["Google"].keyField], expectedMissing: false},
             {required: [badProvider as ByokKeyField], expectedMissing: false},
             {required: [], expectedMissing: false},
             {required: undefined, expectedMissing: false},
         ])("should handle networks that require BYOK for $required", async ({expectedMissing, required}) => {
-            vi.mocked(getAgentFunction).mockResolvedValue({
-                function: {
-                    sly_data_schema: {
-                        type: "object",
-                        properties: {
-                            llm_config: {
-                                type: "object",
-                                // Create a subkey for each provider in "required".
-                                properties: required
-                                    ? {...Object.fromEntries(required.map((key) => [key, {type: "string"}]))}
-                                    : undefined,
-                            },
-                        },
-                        required: ["llm_config"],
-                    } satisfies z.infer<typeof BYOK>,
-                },
-            } satisfies FunctionResponse)
+            mockByokNetwork(required)
 
             // Validate against schema. Mostly just to "test our test".
             BYOK.parse((await getAgentFunction(null, null, null)).function?.sly_data_schema)
@@ -1719,6 +1722,40 @@ describe("MultiAgentAccelerator", () => {
                     hasMissingApiKeys: expectedMissing,
                 })
             )
+        })
+
+        it("sends the saved keys the network takes in llm_config", async () => {
+            mockByokNetwork([
+                LLM_PROVIDER_DEFINITIONS.Anthropic.keyField,
+                LLM_PROVIDER_DEFINITIONS.OpenAI.keyField,
+                LLM_PROVIDER_DEFINITIONS["LLM Router"].baseUrlField,
+            ])
+            useSettingsStore.getState().updateSettings({
+                apiEndpoints: {"LLM Router": "https://router.example.com/v1"},
+                apiKeys: {
+                    Anthropic: {expiresAt: Number.MAX_SAFE_INTEGER, value: "anthropic-key"},
+                    "LLM Router": {expiresAt: Number.MAX_SAFE_INTEGER, value: "router-key"},
+                },
+            })
+
+            renderMultiAgentAccelerator()
+            await act(async () => {
+                setSelectedNetwork(`${TEST_AGENTS_FOLDER}/${TEST_AGENT_MATH_GUY}`)
+            })
+
+            await waitFor(() => {
+                expect(chatCommonMock).toHaveBeenLastCalledWith(
+                    expect.objectContaining<Partial<ChatCommonProps>>({
+                        extraSlyData: {
+                            llm_config: {
+                                [LLM_PROVIDER_DEFINITIONS.Anthropic.keyField]: "anthropic-key",
+                                [LLM_PROVIDER_DEFINITIONS["LLM Router"].keyField]: "router-key",
+                                [LLM_PROVIDER_DEFINITIONS["LLM Router"].baseUrlField]: "https://router.example.com/v1",
+                            },
+                        },
+                    })
+                )
+            })
         })
 
         it("passes extraSlyData through to AgentFlow when present", async () => {

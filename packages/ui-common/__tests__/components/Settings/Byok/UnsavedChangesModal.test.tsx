@@ -18,9 +18,9 @@ import {render, screen} from "@testing-library/react"
 import {userEvent} from "@testing-library/user-event"
 
 import {withStrictMocks} from "../../../../../../__tests__/common/strictMocks"
-import {ByokUnsavedChangesModal} from "../../../../components/Settings/Byok/ByokUnsavedChangesModal"
+import {UnsavedChangesModal} from "../../../../components/Settings/Byok/UnsavedChangesModal"
 
-describe("ByokUnsavedChangesModal", () => {
+describe("UnsavedChangesModal", () => {
     withStrictMocks()
 
     const onDiscardMock = vi.fn()
@@ -33,7 +33,7 @@ describe("ByokUnsavedChangesModal", () => {
 
     it("renders with default content and expected buttons", () => {
         render(
-            <ByokUnsavedChangesModal
+            <UnsavedChangesModal
                 id={id}
                 onDiscard={onDiscardMock}
                 onSave={onSaveMock}
@@ -50,7 +50,7 @@ describe("ByokUnsavedChangesModal", () => {
 
     it("does not render when isOpen is false", () => {
         render(
-            <ByokUnsavedChangesModal
+            <UnsavedChangesModal
                 id={id}
                 isOpen={false}
                 onDiscard={onDiscardMock}
@@ -65,7 +65,7 @@ describe("ByokUnsavedChangesModal", () => {
         const user = userEvent.setup()
 
         render(
-            <ByokUnsavedChangesModal
+            <UnsavedChangesModal
                 id={id}
                 onDiscard={onDiscardMock}
                 onSave={onSaveMock}
@@ -83,7 +83,7 @@ describe("ByokUnsavedChangesModal", () => {
         const user = userEvent.setup()
 
         render(
-            <ByokUnsavedChangesModal
+            <UnsavedChangesModal
                 id={id}
                 onDiscard={onDiscardMock}
                 onSave={onSaveMock}
