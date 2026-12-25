@@ -97,6 +97,28 @@ describe("Dialog", () => {
         }
     })
 
+    it.each<{case: string; supportedProviders?: ReadonlySet<LLMProvider>; mentionsRouter: boolean}>([
+        {case: "the LLM Router row is shown", supportedProviders: undefined, mentionsRouter: true},
+        {
+            case: "the network doesn't take an LLM Router key",
+            supportedProviders: new Set<LLMProvider>(["OpenAI", "Anthropic"]),
+            mentionsRouter: false,
+        },
+    ])("says in the OpenAI info icon which key is used when $case", async ({mentionsRouter, supportedProviders}) => {
+        render(
+            <Dialog
+                id="test-byok-dialog"
+                supportedProviders={supportedProviders}
+            />
+        )
+        const openAIRow = screen.getByTestId("test-byok-dialog-openai-input")
+
+        await user.hover(within(openAIRow).getByLabelText("setting information"))
+
+        const tooltip = await screen.findByRole("tooltip")
+        expect(tooltip.textContent?.includes("LLM Router")).toBe(mentionsRouter)
+    })
+
     it("allows user to input and save API keys", async () => {
         global.fetch = mockFetch({}, true)
 

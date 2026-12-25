@@ -26,7 +26,14 @@ import {
     KeyValidationFailure,
     KeyValidationResult,
 } from "../../../controller/llm/Providers"
-import {API_KEYS_TTL_MS, getApiKey, isLlmRouter, LLMProvider, useSettingsStore} from "../../../state/Settings"
+import {
+    API_KEYS_TTL_MS,
+    getApiKey,
+    isLlmRouter,
+    LLM_PROVIDER_DEFINITIONS,
+    LLMProvider,
+    useSettingsStore,
+} from "../../../state/Settings"
 import {isDarkMode} from "../../../Theme/Theme"
 import {useCheckmarkFade} from "../FadingCheckmark"
 import {KeyFailure} from "./ErrorBanner"
@@ -64,7 +71,7 @@ const PROVIDER_DEFINITIONS: readonly LLMProviderDefinition[] = [
         idSuffix: "openai",
         onTest: isOpenAIKeyValid,
         placeholder: "sk-...",
-        tooltip: "API key for OpenAI. Used instead of an LLM Router key when both are saved.",
+        tooltip: "API key for OpenAI.",
         vendor: "OpenAI",
     },
     {
@@ -221,10 +228,19 @@ export const useKeyManager = ({onClose, supportedProviders}: UseKeyManagerProps)
         [checkmarks, darkMode]
     )
 
-    const activeConfigs = useMemo(
-        () => (supportedProviders ? providerItems.filter((c) => supportedProviders.has(c.vendor)) : providerItems),
-        [providerItems, supportedProviders]
-    )
+    const activeConfigs = useMemo(() => {
+        const shown = supportedProviders ? providerItems.filter((c) => supportedProviders.has(c.vendor)) : providerItems
+        // A provider that a shown router yields to says so in its info icon
+        return shown.map((item) => {
+            const router = shown.find(({vendor}) => {
+                const definition = LLM_PROVIDER_DEFINITIONS[vendor]
+                return definition.kind === "router" && definition.yieldsTo === item.vendor
+            })
+            return router
+                ? {...item, tooltip: `${item.tooltip} Used instead of an ${router.vendor} key when both are saved.`}
+                : item
+        })
+    }, [providerItems, supportedProviders])
 
     const persistKey: PersistKey = useCallback(
         async (vendor, key, endpoint, checkmark, now, allowUnverified = false) => {
