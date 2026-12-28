@@ -16,7 +16,6 @@ limitations under the License.
 
 import Box from "@mui/material/Box"
 import Button from "@mui/material/Button"
-import CircularProgress from "@mui/material/CircularProgress"
 import TextField from "@mui/material/TextField"
 import {Dispatch, FC, SetStateAction, useEffect, useRef, useState} from "react"
 
@@ -201,15 +200,9 @@ export const AgentNodeEditor: FC<AgentNodeEditorProps> = ({
                     onClick={onSave}
                     variant="contained"
                     size="small"
-                    disabled={isSavingAgent || !isDirty}
-                    startIcon={
-                        isSavingAgent ? (
-                            <CircularProgress
-                                size={14}
-                                color="inherit"
-                            />
-                        ) : undefined
-                    }
+                    disabled={!isDirty}
+                    loading={isSavingAgent}
+                    loadingPosition="start"
                 >
                     {isSavingAgent ? "Applying changes..." : "Save"}
                 </Button>
