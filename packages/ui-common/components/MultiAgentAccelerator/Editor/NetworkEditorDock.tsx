@@ -358,7 +358,7 @@ export const NetworkEditorDock: FC<NetworkEditorDockProps> = ({
                         </Typography>
                         <Typography
                             variant="body2"
-                            color="text.secondary"
+                            color="textSecondary"
                         >
                             {state === "confirmingWait"
                                 ? "Would you like to continue waiting or cancel?"
@@ -428,7 +428,7 @@ export const NetworkEditorDock: FC<NetworkEditorDockProps> = ({
                             {dockPrompt && (
                                 <Typography
                                     variant="body2"
-                                    color="text.secondary"
+                                    color="textSecondary"
                                     sx={{mt: 0.25, overflowWrap: "anywhere"}}
                                 >
                                     {dockPrompt}
