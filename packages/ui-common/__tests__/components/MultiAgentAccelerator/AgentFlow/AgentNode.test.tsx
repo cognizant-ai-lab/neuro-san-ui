@@ -89,7 +89,7 @@ describe("AgentNode", () => {
         expect(style.backgroundColor).toBe(hexToRgb(NODE_COLOR))
 
         // Inactive node should not have animation
-        expect(style.animation).toBe("")
+        expect(style.animation).toBe("none")
     })
 
     it.each([
@@ -135,7 +135,7 @@ describe("AgentNode", () => {
 
         // Active node should have animation
         const style = window.getComputedStyle(agentNodeDiv)
-        expect(style.animation).toMatch(/animation-\w+ 2s infinite/u)
+        expect(style.animation).toMatch(/^2s infinite animation-\w+$/u)
     })
 
     it.each([
