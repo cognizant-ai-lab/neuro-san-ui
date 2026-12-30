@@ -14,8 +14,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-export * from "./ByokDialog"
-export * from "./ByokInputs"
-export * from "./ByokStorageTooltip"
-export * from "./ByokUnsavedChangesModal"
-export * from "./useByokKeyManager"
+export * from "./Dialog"
+export * from "./Inputs"
+export * from "./StorageTooltip"
+export * from "./UnsavedChangesModal"
+export * from "./useKeyManager"

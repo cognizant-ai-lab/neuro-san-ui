@@ -38,7 +38,7 @@ import {AgentInfo, ConnectivityInfo, ConnectivityResponse} from "../../generated
 import {AnnouncementId, useAnnouncementsStore} from "../../state/Announcements"
 import {useAgentChatHistoryStore} from "../../state/ChatHistory"
 import {usePublishStore} from "../../state/Publish"
-import {ByokKeyField, getApiKey, LLM_PROVIDER_API_KEY_FIELD, LLMProvider, useSettingsStore} from "../../state/Settings"
+import {LLMProvider, useSettingsStore} from "../../state/Settings"
 import {TemporaryNetwork, useTempNetworksStore} from "../../state/TemporaryNetworks"
 import {TourPromptState, useTourStore} from "../../state/Tour"
 import {
@@ -63,6 +63,7 @@ import {ConfirmationModal, StyledButton} from "../Common/ConfirmationModal"
 import {MUIAlert} from "../Common/MUIAlert"
 import {MUIDialog} from "../Common/MUIDialog"
 import {closeNotification, NotificationType, sendNotification} from "../Common/notification"
+import {buildLlmConfig, getSupportedLlmProviders, isMissingApiKey} from "../Settings/Byok/LlmConfig"
 import {AgentConversation, extractConversations} from "./AgentConversations"
 import {getUpdatedAgentCounts} from "./AgentCounts"
 import {AgentFlow, CanvasSafeArea} from "./AgentFlow/AgentFlow"
@@ -81,7 +82,6 @@ import {
 } from "./const"
 import {NeuroSanStudioCallout} from "./NeuroSanStudioCallout"
 import {PanelSeparator, SEPARATOR_HIT_WIDTH} from "./PanelSeparator"
-import {BYOK} from "./Schema/SlyData"
 import {Sidebar} from "./Sidebar/Sidebar"
 import {
     extractTemporaryNetworksFromMessage,
@@ -116,35 +116,6 @@ const DEFAULT_TOP_OFFSET = 76
 const isCollapsedSize = (size: PanelSize) => size.asPercentage < 0.5
 
 /**
- * Maps an API key name to the corresponding LLM provider
- */
-const API_KEY_TO_PROVIDER = {
-    openai_api_key: "OpenAI",
-    anthropic_api_key: "Anthropic",
-    google_api_key: "Google",
-} as const satisfies Record<ByokKeyField, LLMProvider>
-
-/**
- * Given a SlyData schema, returns the set of LLM providers that are supported by the agent network.
- * @param agentLlmConfig The `llm_config` property of the SlyData schema, if any.
- * @returns A Set of LLM providers for which BYOK keys are supported by the current network. Empty if none.
- * @note Semantics are "oneOf": a key must be supplied for at least one of the named providers
- */
-const getSupportedLlmProviders = (agentLlmConfig: unknown): ReadonlySet<LLMProvider> => {
-    const isByokKeyField = (key: string): key is ByokKeyField => Object.hasOwn(API_KEY_TO_PROVIDER, key)
-
-    const parsedAgentLlmConfig = BYOK.safeParse(agentLlmConfig)
-
-    if (!parsedAgentLlmConfig.success || !parsedAgentLlmConfig.data.required?.includes("llm_config")) {
-        return new Set()
-    }
-
-    const providerKeys = Object.keys(parsedAgentLlmConfig.data.properties?.llm_config?.properties ?? {})
-
-    return new Set(providerKeys.filter(isByokKeyField).map((key) => API_KEY_TO_PROVIDER[key]))
-}
-
-/**
  * Main Multi-Agent Accelerator component that contains the sidebar, agent flow, and chat components.
  * @param backendNeuroSanApiUrl Initial URL of the backend Neuro-San API. User can change this in the UI.
  * @param username Identifier to use for interactions with the backend (for personalization and tracking).
@@ -160,6 +131,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     const enableZenMode = useSettingsStore((state) => state.settings.behavior.enableZenMode)
 
     const apiKeys = useSettingsStore((state) => state.settings.apiKeys)
+    const apiEndpoints = useSettingsStore((state) => state.settings.apiEndpoints)
 
     // Display option for agent/network names
     const useNativeNames = useSettingsStore((state) => state.settings.appearance.useNativeNames)
@@ -449,31 +421,18 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     const baseExtraSlyData = buildExtraSlyData()
 
     // Add API keys to extraSlyData if needed, merging with baseExtraSlyData if it exists
-    const extraSlyData: Record<string, unknown> | undefined = useMemo(() => {
-        /**
-         * Builds the API keys object to be sent as extraSlyData with each request, based on the LLM providers required
-         * by the currently selected network. Only includes keys for providers that are required.
-         */
-        const apiKeysSlyData = {
-            llm_config: Object.fromEntries(
-                [...supportedByokProviders]
-                    .map((provider): [ByokKeyField, string | undefined] => [
-                        LLM_PROVIDER_API_KEY_FIELD[provider],
-                        getApiKey(apiKeys, provider),
-                    ])
-                    .filter((entry: [ByokKeyField, string | undefined]): entry is [ByokKeyField, string] =>
-                        Boolean(entry[1])
-                    )
-            ),
-        }
-
-        return anyApiKeysRequired || baseExtraSlyData
-            ? {
-                  ...baseExtraSlyData,
-                  ...(anyApiKeysRequired ? apiKeysSlyData : {}),
-              }
-            : undefined
-    }, [anyApiKeysRequired, apiKeys, baseExtraSlyData, supportedByokProviders])
+    const extraSlyData: Record<string, unknown> | undefined = useMemo(
+        () =>
+            anyApiKeysRequired || baseExtraSlyData
+                ? {
+                      ...baseExtraSlyData,
+                      ...(anyApiKeysRequired
+                          ? {llm_config: buildLlmConfig(supportedByokProviders, apiKeys, apiEndpoints)}
+                          : {}),
+                  }
+                : undefined,
+        [anyApiKeysRequired, apiEndpoints, apiKeys, baseExtraSlyData, supportedByokProviders]
+    )
 
     // Handle external stop button click - stops streaming and exits zen mode
     const handleExternalStop = useCallback(() => {
@@ -878,13 +837,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         }
     }, [tourRequested, selectedNetwork, agentsInNetwork, networks, controls, setTourStatus])
 
-    const getMissingApiKeys = (): ReadonlySet<LLMProvider> => {
-        // Calculate intersection of what we have (apiKeys) and what is required (providerKeysRequired)
-        const intersection = new Set([...supportedByokProviders].filter((provider) => getApiKey(apiKeys, provider)))
-        return intersection.size === 0 ? supportedByokProviders : new Set()
-    }
-
-    const hasMissingApiKeys = getMissingApiKeys().size > 0
+    const hasMissingApiKeys = isMissingApiKey(supportedByokProviders, apiKeys)
 
     const getLeftPanel = () => (
         <Panel
@@ -1324,7 +1277,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
             >
                 <Typography sx={{fontSize: "larger"}}>
                     API key(s) required for at least one of these providers:{" "}
-                    <strong>{[...getMissingApiKeys()].join(", ")}</strong>. Please add the required key(s) in
+                    <strong>{[...supportedByokProviders].join(", ")}</strong>. Please add the required key(s) in
                     &quot;Settings&quot; to use this Network.
                 </Typography>
             </MUIAlert>

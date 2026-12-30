@@ -19,33 +19,27 @@ import {FC} from "react"
 
 import {KeyValidationFailure} from "../../../controller/llm/Providers"
 import {getApiKey, LLMProvider} from "../../../state/Settings"
-import {ApiKeyErrorBanner, ApiKeyFailure} from "../ApiKeyErrorBanner"
-import {ApiKeyInput} from "../ApiKeyInput"
-import {useCheckmarkFade} from "../FadingCheckmark"
-import {SettingsRow} from "../SettingsRow"
-import {ApiKeysMap, ByokProviderItem} from "./useByokKeyManager"
+import {ErrorBanner, KeyFailure} from "./ErrorBanner"
+import {KeyInput} from "./KeyInput"
+import {ApiEndpointsMap, ApiKeysMap, PersistKey, ProviderItem} from "./useKeyManager"
 
-type CheckmarkFade = ReturnType<typeof useCheckmarkFade>
-
-export interface ByokInputsProps {
+export interface InputsProps {
+    /** Persisted endpoint URLs to display in inputs. */
+    readonly apiEndpoints: ApiEndpointsMap
     /** Persisted API keys map to display in inputs. */
     readonly apiKeys: ApiKeysMap | undefined
     /** Active provider input configurations. */
-    readonly configs: readonly ByokProviderItem[]
+    readonly configs: readonly ProviderItem[]
     /** Base ID for DOM and testing references. */
     readonly id: string
     /** Current test failures to display in error banner. */
-    readonly keyFailures: readonly ApiKeyFailure[]
+    readonly keyFailures: readonly KeyFailure[]
+    /** Callback when an endpoint URL input value changes. */
+    readonly onEndpointChange: (vendor: LLMProvider, value: string) => void
     /** Callback when a key validation test produces a result. */
     readonly onKeyResultChange: (vendor: LLMProvider, result: KeyValidationFailure | null) => void
     /** Callback to persist an API key. */
-    readonly onPersistKey: (
-        vendor: LLMProvider,
-        key: string,
-        checkmark: CheckmarkFade,
-        now: number,
-        allowUnverified?: boolean
-    ) => Promise<boolean>
+    readonly onPersistKey: PersistKey
     /** Callback when an input value changes. */
     readonly onValueChange: (vendor: LLMProvider, value: string) => void
 }
@@ -54,56 +48,62 @@ export interface ByokInputsProps {
  * Presentational component rendering the list of BYOK API key inputs and error banner.
  *
  * @param props Component properties
+ * @param props.apiEndpoints Persisted endpoint URLs
  * @param props.apiKeys Persisted API keys map
  * @param props.configs Provider configurations to render
  * @param props.id Base ID for DOM references
  * @param props.keyFailures Active key validation failures
+ * @param props.onEndpointChange Handler when endpoint URL input text changes
  * @param props.onKeyResultChange Handler when key test result is obtained
  * @param props.onPersistKey Handler to save or clear an API key
  * @param props.onValueChange Handler when key input draft text changes
  * @return Rendered BYOK inputs list with error banner
  */
-export const ByokInputs: FC<ByokInputsProps> = ({
+export const Inputs: FC<InputsProps> = ({
+    apiEndpoints,
     apiKeys,
     configs,
     id,
     keyFailures,
+    onEndpointChange,
     onKeyResultChange,
     onPersistKey,
     onValueChange,
 }) => (
     <>
-        <ApiKeyErrorBanner
+        <ErrorBanner
             failures={keyFailures}
             id={`${id}-api-key-error-banner`}
         />
         <Box sx={{display: "flex", flexDirection: "column", alignItems: "center", gap: 1.5, mt: 1, width: "100%"}}>
-            {configs.map(({checkmark, idSuffix, logo, onTest, placeholder, vendor}) => (
-                <SettingsRow
-                    checkmark={checkmark}
-                    key={`${id}-${idSuffix}`}
-                    label=""
-                    tooltip={`API key for ${vendor}.`}
-                >
-                    <ApiKeyInput
-                        forgetKey={() => onPersistKey(vendor, "", checkmark, 0)}
+            {configs.map(
+                ({checkmark, endpointTooltip, hasEndpoint, idSuffix, logo, onTest, placeholder, tooltip, vendor}) => (
+                    <KeyInput
+                        apiKey={getApiKey(apiKeys, vendor)}
+                        checkmark={checkmark}
+                        endpoint={apiEndpoints[vendor]}
+                        endpointTooltip={endpointTooltip}
+                        forgetKey={() => onPersistKey(vendor, "", "", checkmark, 0)}
+                        hasEndpoint={hasEndpoint}
                         id={`${id}-${idSuffix}`}
+                        key={`${id}-${idSuffix}`}
                         logo={logo}
+                        onEndpointChange={onEndpointChange}
                         onResultChange={onKeyResultChange}
                         onSaveUnverified={
                             keyFailures.some((failure) => failure.vendor === vendor && failure.canSaveUnverified)
-                                ? (key) => onPersistKey(vendor, key, checkmark, Date.now(), true)
+                                ? (key, endpoint) => onPersistKey(vendor, key, endpoint, checkmark, Date.now(), true)
                                 : undefined
                         }
-                        onSave={(key) => onPersistKey(vendor, key, checkmark, Date.now())}
+                        onSave={(key, endpoint) => onPersistKey(vendor, key, endpoint, checkmark, Date.now())}
                         onTest={onTest}
                         onValueChange={onValueChange}
-                        persistedValue={getApiKey(apiKeys, vendor)}
                         placeholder={placeholder}
+                        tooltip={tooltip}
                         vendor={vendor}
                     />
-                </SettingsRow>
-            ))}
+                )
+            )}
         </Box>
     </>
 )

@@ -3,16 +3,16 @@ import Typography from "@mui/material/Typography"
 import httpStatus from "http-status"
 import {FC} from "react"
 
-import {KeyValidationFailure} from "../../controller/llm/Providers"
-import {LLMProvider} from "../../state/Settings"
-import {MUIAlert} from "../Common/MUIAlert"
+import {KeyValidationFailure} from "../../../controller/llm/Providers"
+import {LLMProvider} from "../../../state/Settings"
+import {MUIAlert} from "../../Common/MUIAlert"
 
-interface ApiKeyErrorBannerProps {
+interface ErrorBannerProps {
     readonly id: string
-    readonly failures: readonly ApiKeyFailure[]
+    readonly failures: readonly KeyFailure[]
 }
 
-export interface ApiKeyFailure {
+export interface KeyFailure {
     readonly canSaveUnverified?: boolean
     readonly vendor: LLMProvider
     readonly result: KeyValidationFailure
@@ -23,12 +23,12 @@ export interface ApiKeyFailure {
  * `<vendor> — Request failed` when the status has no reason phrase, or `<vendor> — Request failed`
  * with no code when the failure carries no status at all.
  */
-export const errorTitle = ({vendor, result: {status: statusCode}}: ApiKeyFailure): string =>
+export const errorTitle = ({vendor, result: {status: statusCode}}: KeyFailure): string =>
     statusCode !== undefined
         ? `${vendor} — ${httpStatus[statusCode] ?? "Unknown status"} (${statusCode})`
         : `${vendor} — Request failed`
 
-const FailureRow: FC<{id: string; failure: ApiKeyFailure}> = ({id, failure}) => {
+const FailureRow: FC<{id: string; failure: KeyFailure}> = ({id, failure}) => {
     const {message} = failure.result
 
     return (
@@ -61,7 +61,7 @@ const FailureRow: FC<{id: string; failure: ApiKeyFailure}> = ({id, failure}) => 
 /**
  * A banner shown at the top of the API Keys section that aggregates all failing key-test results.
  */
-export const ApiKeyErrorBanner: FC<ApiKeyErrorBannerProps> = ({id, failures}) => {
+export const ErrorBanner: FC<ErrorBannerProps> = ({id, failures}) => {
     if (failures.length === 0) {
         return null
     }
