@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-import {act, render, screen, waitFor} from "@testing-library/react"
+import {act, render, screen, waitFor, within} from "@testing-library/react"
 import {userEvent, UserEvent} from "@testing-library/user-event"
 
 import {makeTempNetwork} from "../../../../../../__tests__/common/NetworksListMock"
@@ -425,7 +425,9 @@ describe("AgentNodeEditor", () => {
 
             await initiateSave()
 
-            await screen.findByRole("button", {name: APPLYING_CHANGES_BUTTON})
+            const savingButton = await screen.findByRole("button", {name: APPLYING_CHANGES_BUTTON})
+            expect(savingButton).toBeDisabled()
+            within(savingButton).getByRole("progressbar")
             expect(screen.queryByRole("button", {name: SAVE_BUTTON})).not.toBeInTheDocument()
         })
 
