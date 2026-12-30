@@ -32,6 +32,13 @@ ENV NODE_ENV=development
 # Disable NextJS spyware
 ENV NEXT_TELEMETRY_DISABLED=1
 
+# curl is needed by the ui-common "generate" step to download the Neuro SAN OpenAPI spec
+RUN apt-get update && \
+    apt-get install --yes --no-install-recommends --no-install-suggests \
+        ca-certificates=20250419+deb13u1 \
+        curl=8.14.1-2+deb13u7 && \
+    rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 COPY .yarnrc.yml ./
 COPY .yarn/plugins/CheckNodeVersion.mjs .yarn/plugins/CheckNodeVersion.mjs
@@ -39,6 +46,7 @@ COPY package.json ./
 COPY yarn.lock ./
 COPY tsconfig.json ./
 COPY packages/dev-common/package.json ./packages/dev-common/
+COPY packages/openapi-codegen/package.json ./packages/openapi-codegen/
 COPY packages/ui-common ./packages/ui-common
 COPY apps/main/package.json ./apps/main/package.json
 
@@ -67,6 +75,7 @@ COPY .yarn/plugins/CheckNodeVersion.mjs .yarn/plugins/CheckNodeVersion.mjs
 COPY package.json ./
 COPY packages/ui-common/package.json ./packages/ui-common/package.json
 COPY packages/dev-common/package.json ./packages/dev-common/package.json
+COPY packages/openapi-codegen/package.json ./packages/openapi-codegen/package.json
 COPY apps/main/package.json ./apps/main/package.json
 COPY yarn.lock ./
 

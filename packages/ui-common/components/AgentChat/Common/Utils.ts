@@ -16,8 +16,8 @@ limitations under the License.
 
 import {isEmpty} from "lodash-es"
 
-import {AgentErrorProps} from "./Types"
 import {ChatMessage, ChatMessageType, ChatResponse} from "../../../generated/neuro-san/NeuroSanClient"
+import {AgentErrorProps} from "./Types"
 
 // We ignore any messages that are not of these types
 export const KNOWN_MESSAGE_TYPES: ChatMessageType[] = [

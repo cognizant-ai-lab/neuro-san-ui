@@ -32,13 +32,45 @@ type DeepPartial<T> = {
     [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P]
 }
 
-export type LLMProvider = "OpenAI" | "Anthropic" | "Google"
+export const LLM_PROVIDERS = [
+    "OpenAI",
+    "Anthropic",
+    "Google",
+    // An LLM router that uses the OpenAI API format, such as LiteLLM or OpenRouter
+    "LLM Router",
+] as const
+
+export type LLMProvider = (typeof LLM_PROVIDERS)[number]
 
 export type LogoSource = "none" | "generic" | "auto"
 
-// Type representing the API key field name for a given LLM provider, derived from the mapping above.
-// Not to be confused: API "key" vs. the "key" in the map.
-export type ByokKeyField = (typeof LLM_PROVIDER_API_KEY_FIELD)[LLMProvider]
+/**
+ * An LLM provider with its own API, like OpenAI. Its key is sent in its own llm_config field.
+ */
+interface LlmDirectDefinition {
+    readonly kind: "direct"
+    /** The llm_config field the key is sent in */
+    readonly keyField: string
+}
+
+/**
+ * An LLM router that speaks another provider's API, like LiteLLM speaking OpenAI's. neuro-san only reads that
+ * provider's fields, so the router shares its key field and adds a base URL field to send requests to the router.
+ */
+interface LlmRouterDefinition {
+    readonly kind: "router"
+    /** The llm_config field the key is sent in, shared with the provider whose API the router speaks */
+    readonly keyField: string
+    /** The llm_config field the router's base URL is sent in */
+    readonly baseUrlField: string
+    /** The provider that shares the key field. When both have saved keys, that provider's key is sent. */
+    readonly yieldsTo: LLMProvider
+}
+
+type LlmProviderDefinition = LlmDirectDefinition | LlmRouterDefinition
+
+// The llm_config field an LLM provider's API key is sent in
+export type ByokKeyField = (typeof LLM_PROVIDER_DEFINITIONS)[LLMProvider]["keyField"]
 
 interface ApiKeyEntry {
     readonly value: string
@@ -46,6 +78,9 @@ interface ApiKeyEntry {
 }
 
 type ApiKeys = Partial<Record<LLMProvider, ApiKeyEntry>>
+
+// Endpoint URLs, for providers that have one
+type ApiEndpoints = Partial<Record<LLMProvider, string>>
 
 export type PaletteKey = keyof typeof PALETTES | "brand"
 
@@ -82,6 +117,7 @@ interface Settings {
         readonly enableZenMode: boolean
     }
     readonly apiKeys: ApiKeys
+    readonly apiEndpoints: ApiEndpoints
     readonly externalServices: {
         neuroSanUrl: string | null
     }
@@ -106,12 +142,20 @@ interface SettingsStore {
 
 //#region Constants
 
-// Mapping of LLM providers to their corresponding API key field names in the settings store.
-export const LLM_PROVIDER_API_KEY_FIELD = {
-    OpenAI: "openai_api_key",
-    Anthropic: "anthropic_api_key",
-    Google: "google_api_key",
-} as const satisfies Record<LLMProvider, string>
+// What each LLM provider is and which llm_config fields it uses. BYOK code reads this instead of checking names.
+export const LLM_PROVIDER_DEFINITIONS = {
+    OpenAI: {kind: "direct", keyField: "openai_api_key"},
+    Anthropic: {kind: "direct", keyField: "anthropic_api_key"},
+    Google: {kind: "direct", keyField: "google_api_key"},
+    "LLM Router": {kind: "router", keyField: "openai_api_key", baseUrlField: "openai_api_base", yieldsTo: "OpenAI"},
+} as const satisfies Record<LLMProvider, LlmProviderDefinition>
+
+/**
+ * Whether a provider is an LLM router, whose key is saved, tested and sent with a base URL.
+ * @param provider The LLM provider to check
+ * @returns True for an LLM router
+ */
+export const isLlmRouter = (provider: LLMProvider): boolean => LLM_PROVIDER_DEFINITIONS[provider].kind === "router"
 
 /**
  * Default settings, used on first load and on reset
@@ -143,6 +187,7 @@ export const DEFAULT_SETTINGS: Settings = {
         enableZenMode: true,
     },
     apiKeys: {},
+    apiEndpoints: {},
     externalServices: {
         neuroSanUrl: null,
     },

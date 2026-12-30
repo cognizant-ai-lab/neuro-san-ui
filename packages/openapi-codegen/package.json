@@ -1,0 +1,12 @@
+{
+    "name": "@cognizant-ai-lab/openapi-codegen",
+    "description": "Runs openapi-typescript for ui-common's generate step. Kept in its own workspace so it can use the TypeScript 5 that openapi-typescript requires while the rest of the monorepo uses a newer TypeScript.",
+    "version": "1.0.0",
+    "private": true,
+    "license": "Apache-2.0",
+    "type": "module",
+    "devDependencies": {
+        "openapi-typescript": "catalog:default",
+        "typescript": "5.9.3"
+    }
+}

@@ -15,9 +15,18 @@ limitations under the License.
 */
 
 import {render, screen} from "@testing-library/react"
+import {userEvent} from "@testing-library/user-event"
+import {ComponentProps} from "react"
 
+import {makeTempNetwork} from "../../../../../../__tests__/common/NetworksListMock"
 import {withStrictMocks} from "../../../../../../__tests__/common/strictMocks"
-import {NetworkHud} from "../../../../components/MultiAgentAccelerator/AgentFlow/NetworkHud"
+import {NetworkHud, NetworkHudProps} from "../../../../components/MultiAgentAccelerator/AgentFlow/NetworkHud"
+import {PublishButton} from "../../../../components/MultiAgentAccelerator/Publish/PublishButton"
+
+const NETWORK_ID = "temporary/math-guy"
+const NETWORK_NAME = "math_guy"
+const NETWORK_HOCON = "{ tools: [] }"
+const PUBLISHABLE_NETWORK = {...makeTempNetwork(NETWORK_ID, [], NETWORK_NAME), networkHocon: NETWORK_HOCON}
 
 const reducedMotion = vi.hoisted(() => ({value: false}))
 
@@ -25,6 +34,34 @@ vi.mock("motion/react", async (importOriginal) => ({
     ...(await importOriginal<typeof import("motion/react")>()),
     useReducedMotion: () => reducedMotion.value,
 }))
+
+// PublishButton talks to the publish server; a stand-in shows which network the HUD hands it
+vi.mock("../../../../components/MultiAgentAccelerator/Publish/PublishButton", () => ({
+    PublishButton: ({networkId, networkName, hocon}: ComponentProps<typeof PublishButton>) => (
+        <button
+            type="button"
+            aria-label={`Publish ${networkName} (${networkId}): ${hocon}`}
+        >
+            Publish
+        </button>
+    ),
+}))
+
+const renderHud = (overrides: Partial<NetworkHudProps> = {}) =>
+    render(
+        <NetworkHud
+            agentCount={1}
+            centerOffset={0}
+            id="hud"
+            isEditingNetwork={false}
+            isPublishingAvailable={false}
+            networkDisplayName="Math Guy"
+            onEditNetwork={vi.fn()}
+            status="idle"
+            top={90}
+            {...overrides}
+        />
+    )
 
 describe("NetworkHud", () => {
     withStrictMocks()
@@ -34,25 +71,13 @@ describe("NetworkHud", () => {
         ["thinking", "Thinking", true],
         ["streaming", "Streaming", true],
     ] as const)("shows the %s status", (hudStatus, label, showsDots) => {
-        render(
-            <NetworkHud
-                agentCount={1}
-                centerOffset={-50}
-                id="hud"
-                networkDisplayName="Math Guy"
-                status={hudStatus}
-                top={90}
-            >
-                <button type="button">Edit</button>
-            </NetworkHud>
-        )
+        renderHud({centerOffset: -50, status: hudStatus})
 
         expect(screen.getByRole("status", {name: `Math Guy: ${label}, 1 agents`})).toBeInTheDocument()
         expect(screen.getByText(label)).toBeInTheDocument()
         expect(screen.getByText("1 agent")).toBeInTheDocument()
         expect(document.getElementById("hud-hud-dots") !== null).toBe(showsDots)
         expect(document.getElementById("hud-network-title")).toHaveTextContent("Math Guy")
-        expect(screen.getByRole("button", {name: "Edit"})).toBeInTheDocument()
 
         const bar = document.getElementById("hud-network-title-bar")
         expect(bar).toHaveStyle({top: "90px", left: "calc(50% + -50px)"})
@@ -61,20 +86,60 @@ describe("NetworkHud", () => {
     it("shows static thinking dots under prefers-reduced-motion", () => {
         reducedMotion.value = true
         try {
-            render(
-                <NetworkHud
-                    agentCount={2}
-                    centerOffset={0}
-                    id="hud"
-                    networkDisplayName="Math Guy"
-                    status="thinking"
-                    top={90}
-                />
-            )
+            renderHud({agentCount: 2, status: "thinking"})
 
             expect(document.getElementById("hud-hud-dots")).toBeInTheDocument()
         } finally {
             reducedMotion.value = false
         }
+    })
+
+    it("offers to edit an idle temporary network", async () => {
+        const onEditNetwork = vi.fn()
+        renderHud({onEditNetwork, tempNetwork: PUBLISHABLE_NETWORK})
+
+        await userEvent.setup().click(screen.getByRole("button", {name: "Edit"}))
+
+        expect(onEditNetwork).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+        ["a network that isn't temporary", {tempNetwork: undefined}],
+        ["a network already being edited", {isEditingNetwork: true}],
+        ["a thinking network", {status: "thinking"}],
+        ["a streaming network", {status: "streaming"}],
+    ] as const)("does not offer to edit %s", (_, overrides) => {
+        renderHud({tempNetwork: PUBLISHABLE_NETWORK, ...overrides})
+
+        expect(screen.queryByRole("button", {name: "Edit"})).not.toBeInTheDocument()
+    })
+
+    it.each([
+        ["while idle", {}],
+        ["while the network editor is open", {isEditingNetwork: true}],
+        ["while the network is busy", {status: "streaming"}],
+    ] as const)("offers to publish a temporary network with HOCON %s", (_, overrides) => {
+        renderHud({
+            isPublishingAvailable: true,
+            tempNetwork: PUBLISHABLE_NETWORK,
+            ...overrides,
+        })
+
+        screen.getByRole("button", {name: `Publish ${NETWORK_NAME} (${NETWORK_ID}): ${NETWORK_HOCON}`})
+    })
+
+    it.each([
+        ["publishing is unavailable", {isPublishingAvailable: false}],
+        ["there is no temporary network", {tempNetwork: undefined}],
+        ["the network has no HOCON", {tempNetwork: {...PUBLISHABLE_NETWORK, networkHocon: null}}],
+        ["the network has no name", {tempNetwork: {...PUBLISHABLE_NETWORK, agentNetworkName: ""}}],
+    ])("does not offer to publish when %s", (_, overrides: Partial<NetworkHudProps>) => {
+        renderHud({
+            isPublishingAvailable: true,
+            tempNetwork: PUBLISHABLE_NETWORK,
+            ...overrides,
+        })
+
+        expect(screen.queryByRole("button", {name: /^Publish/u})).not.toBeInTheDocument()
     })
 })

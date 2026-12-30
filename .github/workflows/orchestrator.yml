@@ -130,11 +130,18 @@ jobs:
             group: bump-version-main
             cancel-in-progress: false
         steps:
+            - name: Create GitHub App token
+              id: app-token
+              uses: actions/create-github-app-token@064492a9a1762067169d50c792a7dc02bc3d1254 # v2.0.0
+              with:
+                  app-id: ${{ vars.NEURO_SAN_DEPLOY_APP_ID }}
+                  private-key: ${{ secrets.NEURO_SAN_DEPLOY_APP_PRIVATE_KEY }}
+
             - name: Checkout main branch
               uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
               with:
                   ref: main
-                  token: ${{ secrets.NEURO_SAN_DEPLOY_DISPATCH_TOKEN }}
+                  token: ${{ steps.app-token.outputs.token }}
 
             - name: Update package.json to release version
               run: |
@@ -143,18 +150,13 @@ jobs:
                     "${{ needs.setup.outputs.version }}"
 
             - name: Commit and push if changed
-              run: |
-                  git config user.name "${{ vars.ACTIONS_BOT_NAME }}"
-                  git config user.email "${{ vars.ACTIONS_BOT_EMAIL }}"
-                  git add packages/ui-common/package.json
-                  if git diff --cached --quiet; then
-                      echo "No version change needed."
-                  else
-                      git commit -m "Bump ui-common version to ${{ needs.setup.outputs.version }} [skip ci]" \
-                        -m "CI skipped: version-only change already validated by the release pipeline."
-                      git pull --ff-only origin main || {
-                          echo "::error::Cannot fast-forward; main has diverged. Manual intervention needed."
-                          exit 1
-                      }
-                      git push origin main
-                  fi
+              # The GitHub App must be a bypass actor on main's PR rule.
+              # build-common 1.0.14
+              uses: cognizant-ai-lab/build-common/actions/commit-and-push@d5f5accbe5758ddb4036205d093b0fa0bab7d21b
+              with:
+                  file_path: packages/ui-common/package.json
+                  commit_message: |
+                      Bump ui-common version to ${{ needs.setup.outputs.version }} [skip ci]
+
+                      CI skipped: version-only change already validated by the release pipeline.
+                  github_token: ${{ steps.app-token.outputs.token }}

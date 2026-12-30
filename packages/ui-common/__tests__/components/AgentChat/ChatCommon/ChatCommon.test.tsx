@@ -178,6 +178,20 @@ describe("ChatCommon", () => {
             screen.getByRole("button", {name: "Send"})
         })
 
+        it("Focuses the chat input shortly after rendering", async () => {
+            vi.useFakeTimers()
+            renderChatCommonComponent({})
+
+            const userQueryInput = screen.getByPlaceholderText(`Chat with ${TEST_AGENT_MATH_GUY}`)
+            expect(userQueryInput).not.toHaveFocus()
+
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(1000)
+            })
+
+            expect(userQueryInput).toHaveFocus()
+        })
+
         it("Renders with network description", async () => {
             const networkDescription = "test network description"
             renderChatCommonComponent({networkDescription})

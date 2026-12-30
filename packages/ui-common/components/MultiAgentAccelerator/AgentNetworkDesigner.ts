@@ -1,5 +1,5 @@
-import {AGENT_PROGRESS_CONNECTIVITY_KEY} from "./const"
 import {ChatMessage, ChatMessageType, ConnectivityInfo} from "../../generated/neuro-san/NeuroSanClient"
+import {AGENT_PROGRESS_CONNECTIVITY_KEY} from "./const"
 
 /**
  * Extracts network progress information from a chat message, if present. Only messages of type AGENT_PROGRESS

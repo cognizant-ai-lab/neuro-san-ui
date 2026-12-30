@@ -14,9 +14,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-import "@fontsource-variable/inter"
-import "@fontsource-variable/newsreader"
-import "../styles/globals.css"
+import "@fontsource-variable/inter/index.css"
+import "@fontsource-variable/newsreader/index.css"
 import "@xyflow/react/dist/style.css"
 
 import type {EnvironmentResponse} from "./api/environment/Types"

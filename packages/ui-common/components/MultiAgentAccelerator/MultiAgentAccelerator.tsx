@@ -30,35 +30,6 @@ import {FC, JSX as ReactJSX, useCallback, useEffect, useLayoutEffect, useMemo, u
 import {useJoyride} from "react-joyride"
 import {Group, Panel, PanelSize, usePanelRef} from "react-resizable-panels"
 
-import {AgentConversation, extractConversations} from "./AgentConversations"
-import {getUpdatedAgentCounts} from "./AgentCounts"
-import {AgentFlow, CanvasSafeArea} from "./AgentFlow/AgentFlow"
-import {extractAgentNetworkDesignerProgress} from "./AgentNetworkDesigner"
-import {
-    AGENT_NETWORK_DEFINITION_KEY,
-    AGENT_NETWORK_DESIGNER_ID,
-    AGENT_NETWORK_HOCON,
-    AGENT_NETWORK_NAME_KEY,
-    AgentNetworkDefinitionEntry,
-    EXPIRED_NETWORKS_CHECK_INTERVAL_MS,
-    GRACE_PERIOD_MS,
-    NEURO_SAN_CALLOUT_DELAY_MS,
-    SHOW_TOUR_DELAY_MS,
-    TRIGGER_APP_TOUR_EVENT_NAME,
-} from "./const"
-import {NeuroSanStudioCallout} from "./NeuroSanStudioCallout"
-import {PanelSeparator, SEPARATOR_HIT_WIDTH} from "./PanelSeparator"
-import {BYOK} from "./Schema/SlyData"
-import {Sidebar} from "./Sidebar/Sidebar"
-import {
-    extractTemporaryNetworksFromMessage,
-    isTemporaryNetwork,
-    notifySaveError,
-    streamNetworkDesignerUpsert,
-} from "./TemporaryNetworks"
-import {ThoughtBubbleEdgeShape} from "./ThoughtBubbles/ThoughtBubbleEdge"
-import {MAIN_TOUR_STEPS} from "./Tour/MainTourSteps"
-import {FloatingPanel} from "./Workspace/FloatingPanel"
 import {getAgentFunction, getAgentNetworks, getConnectivity} from "../../controller/agent/Agent"
 import {getAgentIconSuggestions, getNetworkIconSuggestions} from "../../controller/agent/IconSuggestions"
 import {AgentIconSuggestions} from "../../controller/Types/AgentIconSuggestions"
@@ -67,7 +38,7 @@ import {AgentInfo, ConnectivityInfo, ConnectivityResponse} from "../../generated
 import {AnnouncementId, useAnnouncementsStore} from "../../state/Announcements"
 import {useAgentChatHistoryStore} from "../../state/ChatHistory"
 import {usePublishStore} from "../../state/Publish"
-import {ByokKeyField, getApiKey, LLM_PROVIDER_API_KEY_FIELD, LLMProvider, useSettingsStore} from "../../state/Settings"
+import {LLMProvider, useSettingsStore} from "../../state/Settings"
 import {TemporaryNetwork, useTempNetworksStore} from "../../state/TemporaryNetworks"
 import {TourPromptState, useTourStore} from "../../state/Tour"
 import {
@@ -92,6 +63,34 @@ import {ConfirmationModal, StyledButton} from "../Common/ConfirmationModal"
 import {MUIAlert} from "../Common/MUIAlert"
 import {MUIDialog} from "../Common/MUIDialog"
 import {closeNotification, NotificationType, sendNotification} from "../Common/notification"
+import {buildLlmConfig, getSupportedLlmProviders, isMissingApiKey} from "../Settings/Byok/LlmConfig"
+import {AgentConversation, extractConversations} from "./AgentConversations"
+import {getUpdatedAgentCounts} from "./AgentCounts"
+import {AgentFlow, CanvasSafeArea} from "./AgentFlow/AgentFlow"
+import {extractAgentNetworkDesignerProgress} from "./AgentNetworkDesigner"
+import {
+    AGENT_NETWORK_DEFINITION_KEY,
+    AGENT_NETWORK_DESIGNER_ID,
+    AGENT_NETWORK_HOCON,
+    AGENT_NETWORK_NAME_KEY,
+    AgentNetworkDefinitionEntry,
+    EXPIRED_NETWORKS_CHECK_INTERVAL_MS,
+    GRACE_PERIOD_MS,
+    NEURO_SAN_CALLOUT_DELAY_MS,
+    SHOW_TOUR_DELAY_MS,
+    TRIGGER_APP_TOUR_EVENT_NAME,
+} from "./const"
+import {NeuroSanStudioCallout} from "./NeuroSanStudioCallout"
+import {PanelSeparator, SEPARATOR_HIT_WIDTH} from "./PanelSeparator"
+import {Sidebar} from "./Sidebar/Sidebar"
+import {
+    extractTemporaryNetworksFromMessage,
+    isTemporaryNetwork,
+    notifySaveError,
+    streamNetworkDesignerUpsert,
+} from "./TemporaryNetworks"
+import {MAIN_TOUR_STEPS} from "./Tour/MainTourSteps"
+import {FloatingPanel} from "./Workspace/FloatingPanel"
 
 export interface MultiAgentAcceleratorProps {
     readonly username: string
@@ -116,38 +115,6 @@ const DEFAULT_TOP_OFFSET = 76
 // Treat panels at (or within rounding of) 0% as collapsed
 const isCollapsedSize = (size: PanelSize) => size.asPercentage < 0.5
 
-// Optimization to avoid creating a new empty map on every render
-const EMPTY_THOUGHT_BUBBLE_EDGES = new Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>()
-
-/**
- * Maps an API key name to the corresponding LLM provider
- */
-const API_KEY_TO_PROVIDER = {
-    openai_api_key: "OpenAI",
-    anthropic_api_key: "Anthropic",
-    google_api_key: "Google",
-} as const satisfies Record<ByokKeyField, LLMProvider>
-
-/**
- * Given a SlyData schema, returns the set of LLM providers that are supported by the agent network.
- * @param agentLlmConfig The `llm_config` property of the SlyData schema, if any.
- * @returns A Set of LLM providers for which BYOK keys are supported by the current network. Empty if none.
- * @note Semantics are "oneOf": a key must be supplied for at least one of the named providers
- */
-const getSupportedLlmProviders = (agentLlmConfig: unknown): ReadonlySet<LLMProvider> => {
-    const isByokKeyField = (key: string): key is ByokKeyField => Object.hasOwn(API_KEY_TO_PROVIDER, key)
-
-    const parsedAgentLlmConfig = BYOK.safeParse(agentLlmConfig)
-
-    if (!parsedAgentLlmConfig.success || !parsedAgentLlmConfig.data.required?.includes("llm_config")) {
-        return new Set()
-    }
-
-    const providerKeys = Object.keys(parsedAgentLlmConfig.data.properties?.llm_config?.properties ?? {})
-
-    return new Set(providerKeys.filter(isByokKeyField).map((key) => API_KEY_TO_PROVIDER[key]))
-}
-
 /**
  * Main Multi-Agent Accelerator component that contains the sidebar, agent flow, and chat components.
  * @param backendNeuroSanApiUrl Initial URL of the backend Neuro-San API. User can change this in the UI.
@@ -164,6 +131,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     const enableZenMode = useSettingsStore((state) => state.settings.behavior.enableZenMode)
 
     const apiKeys = useSettingsStore((state) => state.settings.apiKeys)
+    const apiEndpoints = useSettingsStore((state) => state.settings.apiEndpoints)
 
     // Display option for agent/network names
     const useNativeNames = useSettingsStore((state) => state.settings.appearance.useNativeNames)
@@ -173,17 +141,13 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
 
     const [isEditingNetwork, setIsEditingNetwork] = useState(false)
 
-    // Track streaming state - controls thought bubble cleanup timer, and enables "zen mode" (hides outer panels after
-    // animation)
-    const [isStreaming, setIsStreaming] = useState(false)
-
     const [networks, setNetworks] = useState<readonly AgentInfo[]>([])
 
     // List of known temporary networks (agent reservations) received from the backend
     const temporaryNetworks = useTempNetworksStore((state) => state.tempNetworks)
 
     // Track newly added temp networks so we can highlight them
-    const [newlyAddedTemporaryNetworks, setNewlyAddedTemporaryNetworks] = useState<Set<string>>(new Set())
+    const [newlyAddedTemporaryNetworks, setNewlyAddedTemporaryNetworks] = useState<Set<string>>(() => new Set())
 
     const [networkIconSuggestions, setNetworkIconSuggestions] = useState<NetworkIconSuggestions>({})
 
@@ -206,7 +170,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     )
 
     // LLM providers for which BYOK keys are supported by the current network
-    const [supportedByokProviders, setSupportedByokProviders] = useState<ReadonlySet<LLMProvider>>(new Set())
+    const [supportedByokProviders, setSupportedByokProviders] = useState<ReadonlySet<LLMProvider>>(() => new Set())
 
     // The sly_data_schema advertised by the current network, if any. Drives schema hints in the sly_data dialog.
     const [slyDataSchema, setSlyDataSchema] = useState<Record<string, unknown> | undefined>(undefined)
@@ -214,7 +178,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     const neuroSanURL = useSettingsStore((state) => state.settings.externalServices.neuroSanUrl) ?? defaultNeuroSanUrl
 
     // Tracks how many times each agent has been involved in the conversation
-    const [agentCounts, setAgentCounts] = useState<Map<string, number>>(new Map())
+    const [agentCounts, setAgentCounts] = useState<Map<string, number>>(() => new Map())
 
     // Common function to change the selected network and reset related state
     const changeSelectedNetwork = useCallback((next: string | null) => {
@@ -227,11 +191,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     const [currentConversations, setCurrentConversations] = useState<AgentConversation[]>([])
 
     const [networkToBeDeleted, setNetworkToBeDeleted] = useState<string | null>(null)
-
-    // State to hold thought bubble edges - avoids duplicates across layout recalculations
-    const [thoughtBubbleEdges, setThoughtBubbleEdges] = useState<
-        Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>
-    >(new Map())
 
     const [confirmationModalOpen, setConfirmationModalOpen] = useState<boolean>(false)
     const [tourModalOpen, setTourModalOpen] = useState<boolean>(false)
@@ -317,11 +276,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         state.hasShown(AnnouncementId.NeuroSanStudioGithubStar)
     )
     const markAnnouncementShown = useAnnouncementsStore((state) => state.markShown)
-
-    const resetState = useCallback(() => {
-        setThoughtBubbleEdges(new Map())
-        setIsStreaming(false)
-    }, [])
 
     // Reference to the ChatCommon component to allow external stop button to call its handleStop method
     const chatRef = useRef<ChatCommonHandle | null>(null)
@@ -467,40 +421,26 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     const baseExtraSlyData = buildExtraSlyData()
 
     // Add API keys to extraSlyData if needed, merging with baseExtraSlyData if it exists
-    const extraSlyData: Record<string, unknown> | undefined = useMemo(() => {
-        /**
-         * Builds the API keys object to be sent as extraSlyData with each request, based on the LLM providers required
-         * by the currently selected network. Only includes keys for providers that are required.
-         */
-        const apiKeysSlyData = {
-            llm_config: Object.fromEntries(
-                [...supportedByokProviders]
-                    .map((provider): [ByokKeyField, string | undefined] => [
-                        LLM_PROVIDER_API_KEY_FIELD[provider],
-                        getApiKey(apiKeys, provider),
-                    ])
-                    .filter((entry: [ByokKeyField, string | undefined]): entry is [ByokKeyField, string] =>
-                        Boolean(entry[1])
-                    )
-            ),
-        }
-
-        return anyApiKeysRequired || baseExtraSlyData
-            ? {
-                  ...baseExtraSlyData,
-                  ...(anyApiKeysRequired ? apiKeysSlyData : {}),
-              }
-            : undefined
-    }, [anyApiKeysRequired, apiKeys, baseExtraSlyData, supportedByokProviders])
+    const extraSlyData: Record<string, unknown> | undefined = useMemo(
+        () =>
+            anyApiKeysRequired || baseExtraSlyData
+                ? {
+                      ...baseExtraSlyData,
+                      ...(anyApiKeysRequired
+                          ? {llm_config: buildLlmConfig(supportedByokProviders, apiKeys, apiEndpoints)}
+                          : {}),
+                  }
+                : undefined,
+        [anyApiKeysRequired, apiEndpoints, apiKeys, baseExtraSlyData, supportedByokProviders]
+    )
 
     // Handle external stop button click - stops streaming and exits zen mode
     const handleExternalStop = useCallback(() => {
         chatRef.current?.handleStop()
-        resetState()
-    }, [resetState])
+    }, [])
 
     useEffect(() => {
-        ;(async () => {
+        void (async () => {
             try {
                 const networksTmp: readonly AgentInfo[] = await getAgentNetworks(neuroSanURL)
                 setNetworks(networksTmp)
@@ -548,7 +488,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     }, [neuroSanURL, selectedNetwork, username])
 
     useEffect(() => {
-        ;(async () => {
+        void (async () => {
             if (networks?.length > 0) {
                 try {
                     const suggestions = await getNetworkIconSuggestions(networks)
@@ -562,7 +502,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     }, [networks])
 
     useEffect(() => {
-        ;(async () => {
+        void (async () => {
             if (selectedNetwork) {
                 try {
                     const connectivity: ConnectivityResponse = await getConnectivity(
@@ -598,7 +538,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
     }, [networkDisplayName, neuroSanURL, selectedNetwork, username])
 
     useEffect(() => {
-        ;(async () => {
+        void (async () => {
             if (agentsInNetwork.length > 0) {
                 try {
                     const connectivity: ConnectivityResponse = {connectivity_info: agentsInNetwork}
@@ -626,13 +566,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         window.addEventListener("keydown", onKeyDown)
         return () => window.removeEventListener("keydown", onKeyDown)
     }, [isAwaitingLlm, handleExternalStop])
-
-    // Effect to exit zen mode when streaming ends
-    useEffect(() => {
-        if (!isAwaitingLlm) {
-            setIsStreaming(false)
-        }
-    }, [isAwaitingLlm])
 
     // Reaper: remove temporary networks that have been expired for more than GRACE_PERIOD_MS
     useEffect(() => {
@@ -802,9 +735,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         // Reset Agent Network Designer preview
         setAgentsInNetworkDesigner([])
 
-        // Mark that streaming has started
-        setIsStreaming(true)
-
         // Collapse outer panels for Zen mode
         if (enableZenMode) {
             startPanelTransition()
@@ -820,7 +750,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         conversationsRef.current = null
         setCurrentConversations(null)
         setAgentsInNetworkDesigner([])
-        resetState()
 
         // Un-collapse outer panels for Zen mode
         if (enableZenMode) {
@@ -830,7 +759,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
             setIsLeftCollapsed(leftPanelRef.current?.isCollapsed() === true)
             setIsRightCollapsed(rightPanelRef.current?.isCollapsed() === true)
         }
-    }, [enableZenMode, leftPanelRef, resetState, rightPanelRef, startPanelTransition])
+    }, [enableZenMode, leftPanelRef, rightPanelRef, startPanelTransition])
 
     const handleDeleteNetwork = (networkId: string, isExpired: boolean) => {
         if (isExpired) {
@@ -908,13 +837,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
         }
     }, [tourRequested, selectedNetwork, agentsInNetwork, networks, controls, setTourStatus])
 
-    const getMissingApiKeys = (): ReadonlySet<LLMProvider> => {
-        // Calculate intersection of what we have (apiKeys) and what is required (providerKeysRequired)
-        const intersection = new Set([...supportedByokProviders].filter((provider) => getApiKey(apiKeys, provider)))
-        return intersection.size === 0 ? supportedByokProviders : new Set()
-    }
-
-    const hasMissingApiKeys = getMissingApiKeys().size > 0
+    const hasMissingApiKeys = isMissingApiKey(supportedByokProviders, apiKeys)
 
     const getLeftPanel = () => (
         <Panel
@@ -987,7 +910,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
                         currentUser={username}
                         isAwaitingLlm={isAwaitingLlm}
                         isEditingNetwork={isEditingNetwork}
-                        isStreaming={isStreaming}
                         isTemporaryNetwork={isSelectedNetworkTemporary}
                         networkDisplayName={networkDisplayName || ""}
                         networkId={isSelectedNetworkTemporary ? selectedNetwork : ""}
@@ -995,9 +917,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
                         onSaveAgent={onSaveAgent}
                         safeArea={safeArea}
                         setIsEditingNetwork={setIsEditingNetwork}
-                        thoughtBubbleEdges={thoughtBubbleEdges}
                         setSelectedNetwork={changeSelectedNetwork}
-                        setThoughtBubbleEdges={setThoughtBubbleEdges}
                     />
                 </Box>
             </ReactFlowProvider>
@@ -1269,7 +1189,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
      * Only displayed when Agent Network Designer is active.
      */
     const getProgressPopper = () =>
-        isStreaming &&
+        isAwaitingLlm &&
         isNetworkDesignerMode && (
             <Box
                 id="multi-agent-accelerator-network-preview"
@@ -1318,8 +1238,6 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
                                 agentsInNetwork={agentsInNetworkDesigner}
                                 isAgentNetworkDesignerMode={true}
                                 isAwaitingLlm={false}
-                                isStreaming={false}
-                                thoughtBubbleEdges={EMPTY_THOUGHT_BUBBLE_EDGES}
                             />
                         ) : (
                             <Typography
@@ -1359,7 +1277,7 @@ export const MultiAgentAccelerator: FC<MultiAgentAcceleratorProps> = ({
             >
                 <Typography sx={{fontSize: "larger"}}>
                     API key(s) required for at least one of these providers:{" "}
-                    <strong>{[...getMissingApiKeys()].join(", ")}</strong>. Please add the required key(s) in
+                    <strong>{[...supportedByokProviders].join(", ")}</strong>. Please add the required key(s) in
                     &quot;Settings&quot; to use this Network.
                 </Typography>
             </MUIAlert>

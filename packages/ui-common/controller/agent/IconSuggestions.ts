@@ -1,49 +1,31 @@
 import {AgentInfo, ConnectivityResponse} from "../../generated/neuro-san/NeuroSanClient"
 import {useIconSuggestionsStore} from "../../state/IconSuggestions"
+import {getApiKey, useSettingsStore} from "../../state/Settings"
 import {AgentIconSuggestions} from "../Types/AgentIconSuggestions"
 import {NetworkIconSuggestions} from "../Types/NetworkIconSuggestions"
-
-/**
- * Utility function to send POST requests with JSON body and handle errors.
- * Used for getting LLM suggestions for icons and branding colors.
- * @template T The expected response type from the server.
- * @param endpoint The API endpoint to send the request to.
- * @param body The request body to send, which will be stringified to JSON.
- * @returns The response from the server parsed as JSON.
- * @throws An error if the request fails or the response is not ok.
- */
-export const postJsonRequest = async <T>(endpoint: string, body: Record<string, unknown>): Promise<T> => {
-    const response = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-    })
-
-    const jsonResponse = await response.json()
-    if (!response.ok || jsonResponse?.error) {
-        throw new Error(jsonResponse?.error || response?.statusText)
-    }
-
-    return jsonResponse
-}
+import AGENT_ICON_SUGGESTER_NETWORK from "./networks/agent_icon_suggester.json"
+import NETWORK_ICON_SUGGESTER_NETWORK from "./networks/network_icon_suggester.json"
+import {queryNeuroSanInBrowser} from "./NeuroSanBrowser/Query"
 
 // The two types of suggestions we can get from the LLM
 type Suggestions = AgentIconSuggestions | NetworkIconSuggestions
 
 /**
- * Utility function to get icon suggestions from the cache or fetch from the server if not available in the cache.
+ * Utility function to get icon suggestions from the cache, or from an agent network run in the browser if not
+ * available in the cache.
+ *
+ * @note Querying the agent network needs the user's own OpenAI API key. Without one, only the cached suggestions are
+ * returned, which may be none.
  *
  * @param keys - The list of keys (agent names or network names) to get suggestions for.
  * @param storeKey - The key in the cache (zustand store) to save the suggestions under.
- * @param fetchSuggestions - Fetch function to query the LLM for suggestions
+ * @param fetchSuggestions - Fetch function to query the LLM for suggestions with the user's OpenAI API key
  * @returns A promise that resolves to a record mapping the keys to suggested MUI icon names.
  */
 const getSuggestions = async (
     keys: readonly string[],
     storeKey: "networkIconSuggestions" | "agentIconSuggestions",
-    fetchSuggestions: () => Promise<Suggestions>
+    fetchSuggestions: (openAiApiKey: string) => Promise<Suggestions>
 ): Promise<Suggestions> => {
     // Check the cache for suggestions for all the keys.
     // If any key is missing, we will fetch suggestions for all keys to keep it simple.
@@ -63,8 +45,13 @@ const getSuggestions = async (
         return cachedSuggestions
     }
 
-    // Cache miss. Request suggestions from LLM
-    const fetched = await fetchSuggestions()
+    // Cache miss. Request suggestions from LLM if the user has given us a key to do so
+    const openAiApiKey = getApiKey(useSettingsStore.getState().settings.apiKeys, "OpenAI")
+    if (!openAiApiKey) {
+        return cachedSuggestions
+    }
+
+    const fetched = await fetchSuggestions(openAiApiKey)
 
     // Write-through cache.
     const state = useIconSuggestionsStore.getState()
@@ -78,10 +65,15 @@ const getSuggestions = async (
     return fetched
 }
 
+// Names the icon suggester networks run under in the in-browser neuro-san package
+const AGENT_ICON_SUGGESTER_NAME = "agent_icon_suggester"
+const NETWORK_ICON_SUGGESTER_NAME = "network_icon_suggester"
+
 /**
  * Get LLM suggestions for network icons.
  *
- * @note Will use cached suggestions if available to avoid unnecessary LLM calls
+ * @note Will use cached suggestions if available to avoid unnecessary LLM calls. Without the user's OpenAI API key,
+ * returns only the cached suggestions.
  *
  * @param networks The list of networks to get icon suggestions for.
  * @returns A promise that resolves to a record mapping network names to suggested MUI icon names.
@@ -90,15 +82,23 @@ export const getNetworkIconSuggestions = async (networks: readonly AgentInfo[]):
     getSuggestions(
         networks.map((network) => network.agent_name),
         "networkIconSuggestions",
-        () => postJsonRequest<NetworkIconSuggestions>("/api/networkIconSuggestions", {networks})
+        (openAiApiKey) =>
+            queryNeuroSanInBrowser<NetworkIconSuggestions>(
+                NETWORK_ICON_SUGGESTER_NETWORK,
+                NETWORK_ICON_SUGGESTER_NAME,
+                {networks},
+                openAiApiKey
+            )
     )
+
 /**
  * Get LLM suggestions for agent icons based on their descriptions from Neuro-san.
  *
  * @note The entire connectivity information and metadata are sent as input to the LLM to help the LLM come up with
  * better suggestions.
  *
- * @note Will use cached suggestions if available to avoid unnecessary LLM calls
+ * @note Will use cached suggestions if available to avoid unnecessary LLM calls. Without the user's OpenAI API key,
+ * returns only the cached suggestions.
  *
  * @param connectivity The connectivity information for the agents in the network, including their descriptions,
  * tools, and connections.
@@ -108,9 +108,11 @@ export const getAgentIconSuggestions = async (connectivity: ConnectivityResponse
     getSuggestions(
         connectivity.connectivity_info.map((agent) => agent.origin),
         "agentIconSuggestions",
-        () =>
-            postJsonRequest<AgentIconSuggestions>("/api/agentIconSuggestions", {
-                connectivity_info: connectivity.connectivity_info,
-                metadata: connectivity.metadata,
-            })
+        (openAiApiKey) =>
+            queryNeuroSanInBrowser<AgentIconSuggestions>(
+                AGENT_ICON_SUGGESTER_NETWORK,
+                AGENT_ICON_SUGGESTER_NAME,
+                {connectivity_info: connectivity.connectivity_info, metadata: connectivity.metadata},
+                openAiApiKey
+            )
     )

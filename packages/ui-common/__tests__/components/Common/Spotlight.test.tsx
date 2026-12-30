@@ -14,7 +14,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 import {createTheme} from "@mui/material/styles"
-import {fireEvent, render, screen} from "@testing-library/react"
+import {render, screen} from "@testing-library/react"
+import {userEvent} from "@testing-library/user-event"
 
 import {withStrictMocks} from "../../../../../__tests__/common/strictMocks"
 import {Spotlight, spotlightStyles} from "../../../components/Common/Spotlight"
@@ -22,7 +23,8 @@ import {Spotlight, spotlightStyles} from "../../../components/Common/Spotlight"
 describe("Spotlight", () => {
     withStrictMocks()
 
-    it("tracks the pointer via CSS variables and fades on leave", () => {
+    it("tracks the pointer via CSS variables and fades on leave", async () => {
+        const user = userEvent.setup()
         render(
             <Spotlight
                 id="spot"
@@ -35,12 +37,12 @@ describe("Spotlight", () => {
         const el = screen.getByText("content")
         vi.spyOn(el, "getBoundingClientRect").mockReturnValue({left: 10, top: 20} as DOMRect)
 
-        fireEvent.pointerMove(el, {clientX: 50, clientY: 70})
+        await user.pointer({target: el, coords: {clientX: 50, clientY: 70}})
         expect(el.style.getPropertyValue("--spotlight-x")).toBe("40px")
         expect(el.style.getPropertyValue("--spotlight-y")).toBe("50px")
         expect(el.style.getPropertyValue("--spotlight-opacity")).toBe("1")
 
-        fireEvent.pointerLeave(el)
+        await user.unhover(el)
         expect(el.style.getPropertyValue("--spotlight-opacity")).toBe("0")
     })
 

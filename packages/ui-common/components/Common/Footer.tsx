@@ -1,11 +1,11 @@
 import {styled, SxProps, Theme} from "@mui/material/styles"
 import {FC, useState} from "react"
 
-import {ConfirmationModal} from "./ConfirmationModal"
-import {LOGO_LIGHT_MODE_SX} from "./Navbar"
 import {getContactUsConfirmationText} from "../../const"
 import {getSheen, SHEEN_EASE, sheenGradient} from "../../Theme/sheen"
 import {navigateToUrl} from "../../utils/BrowserNavigation"
+import {ConfirmationModal} from "./ConfirmationModal"
+import {LOGO_LIGHT_MODE_SX} from "./Navbar"
 
 const HeaderLine = styled("h6")(({theme}) => ({
     color: (theme.vars ?? theme).palette.text.secondary,

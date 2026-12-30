@@ -24,6 +24,7 @@ import {
     ENABLE_GOOGLE_ANALYTICS_ENV_VAR,
     ENABLE_PUBLISHING_ENV_VAR,
     GA_MEASUREMENT_ID_ENV_VAR,
+    NEURO_SAN_DEV_COOKIE_ENV_VAR,
     PUBLISH_BEARER_TOKEN_ENV_VAR,
     PUBLISH_SERVER_URL_ENV_VAR,
 } from "../../../Const"
@@ -72,7 +73,6 @@ describe("instrumentation", () => {
         enableGoogleAnalytics: boolean,
         enablePublishing: boolean,
         gaMeasurementID: string,
-        openAIKeySet: string,
         logoServiceTokenSet: string,
         neuroSanServerURL: string,
         publishServerURL: string,
@@ -83,9 +83,9 @@ describe("instrumentation", () => {
         expect(console.info).toHaveBeenCalledWith("Authentication enabled:", enableAuthentication)
         expect(console.info).toHaveBeenCalledWith("Google Analytics enabled:", enableGoogleAnalytics)
         expect(console.info).toHaveBeenCalledWith("Google Analytics Measurement ID:", gaMeasurementID)
-        expect(console.info).toHaveBeenCalledWith("OpenAI API key:", openAIKeySet)
         expect(console.info).toHaveBeenCalledWith("Logo service token:", logoServiceTokenSet)
         expect(console.info).toHaveBeenCalledWith("Neuro SAN server URL:", neuroSanServerURL)
+        expect(console.info).toHaveBeenCalledWith("Neuro SAN dev proxy:", "off")
         expect(console.info).toHaveBeenCalledWith("Publishing enabled:", enablePublishing)
         expect(console.info).toHaveBeenCalledWith("Publish server URL:", publishServerURL)
         expect(console.info).toHaveBeenCalledWith("Publish bearer token:", bearerTokenSet)
@@ -101,7 +101,6 @@ describe("instrumentation", () => {
             true,
             true,
             `${GA_MEASUREMENT_ID_ENV_VAR}-test_value`,
-            "set",
             "set",
             "NEURO_SAN_SERVER_URL-test_value",
             "PUBLISH_SERVER_URL-test_value",
@@ -160,7 +159,6 @@ describe("instrumentation", () => {
             true,
             `${GA_MEASUREMENT_ID_ENV_VAR}-test_value`,
             "set",
-            "set",
             "NEURO_SAN_SERVER_URL-test_value",
             "PUBLISH_SERVER_URL-test_value",
             "set"
@@ -198,10 +196,20 @@ describe("instrumentation", () => {
             false,
             "not set",
             "not set",
-            "not set",
             "NEURO_SAN_SERVER_URL-test_value",
             "not set",
             "not set"
         )
+    })
+
+    it("reports at start-up when the Neuro SAN dev proxy is on", () => {
+        vi.spyOn(console, "info").mockImplementation(vi.fn())
+        vi.stubEnv("NODE_ENV", "development")
+        vi.stubEnv(NEURO_SAN_DEV_COOKIE_ENV_VAR, "AWSELBAuthSessionCookie-0=abc")
+
+        register()
+
+        expect(console.info).toHaveBeenCalledWith("Neuro SAN dev proxy:", "on")
+        vi.unstubAllEnvs()
     })
 })

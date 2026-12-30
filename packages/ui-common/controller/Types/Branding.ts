@@ -1,5 +1,5 @@
 /**
- * Items returned by the branding API.
+ * Items returned by the branding suggester agent network.
  */
 export type BrandingSuggestions = {
     readonly primary: string

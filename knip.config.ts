@@ -39,13 +39,14 @@ const config: KnipConfig = {
         "sharp",
 
         // Peer dependencies of @cognizant-ai-lab/dev-common; installed here because ESLint runs from the monorepo root
+        "@eslint-react/eslint-plugin",
         "@eslint/js",
         "@next/eslint-plugin-next",
+        "@stylistic/eslint-plugin",
         "@vitest/eslint-plugin",
         "eslint-config-prettier",
         "eslint-plugin-jest-dom-ya",
         "eslint-plugin-prefer-arrow-functions",
-        "eslint-plugin-react",
         "eslint-plugin-react-hooks",
         "eslint-plugin-testing-library",
         "eslint-plugin-unicorn",

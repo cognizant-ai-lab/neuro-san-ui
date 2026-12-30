@@ -29,6 +29,7 @@ import {
     PUBLISH_BEARER_TOKEN_ENV_VAR,
     PUBLISH_SERVER_URL_ENV_VAR,
 } from "./Const"
+import {getNeuroSanDevProxySettings} from "./proxy"
 
 /**
  * List of environment variables that are required for the app to run. If any of these are not set, the app will
@@ -49,7 +50,7 @@ export const REQUIRED_FOR_AUTH_ENV_VARS = [
  * List of environment variables that are optional. If any of these are not set, the app will log a warning but will
  * continue to run. These are typically used for optional features that have a fallback if the env var is not set.
  */
-export const OPTIONAL_ENV_VARS = ["LOGO_SERVICE_TOKEN", "OPENAI_API_KEY"]
+export const OPTIONAL_ENV_VARS = ["LOGO_SERVICE_TOKEN"]
 
 /**
  * Check if an environment variable is "missing" (undefined or empty string).
@@ -111,9 +112,9 @@ export const register = () => {
     console.info("Authentication enabled:", enableAuthentication)
     console.info("Google Analytics enabled:", enableGoogleAnalytics)
     console.info("Google Analytics Measurement ID:", process.env[GA_MEASUREMENT_ID_ENV_VAR] || "not set")
-    console.info("OpenAI API key:", process.env["OPENAI_API_KEY"] ? "set" : "not set")
     console.info("Logo service token:", process.env["LOGO_SERVICE_TOKEN"] ? "set" : "not set")
     console.info("Neuro SAN server URL:", process.env["NEURO_SAN_SERVER_URL"])
+    console.info("Neuro SAN dev proxy:", getNeuroSanDevProxySettings() ? "on" : "off")
     console.info("Publishing enabled:", enablePublishing)
     console.info("Publish server URL:", process.env[PUBLISH_SERVER_URL_ENV_VAR] || "not set")
     console.info("Publish bearer token:", process.env[PUBLISH_BEARER_TOKEN_ENV_VAR] ? "set" : "not set")

@@ -16,15 +16,21 @@ limitations under the License.
 
 import PublicIcon from "@mui/icons-material/Public"
 import Box from "@mui/material/Box"
-import CircularProgress from "@mui/material/CircularProgress"
 import IconButton from "@mui/material/IconButton"
 import Tooltip from "@mui/material/Tooltip"
 import {FC, useState} from "react"
 
-import {openInNewTab, publish, PUBLISH_SETTINGS_REQUIRED_MESSAGE, PublishNetwork, showPublishResult} from "./Publish"
+import {PublishStatus, usePublishStore} from "../../../state/Publish"
+import {
+    getPublishedDeployment,
+    openInNewTab,
+    publish,
+    PUBLISH_SETTINGS_REQUIRED_MESSAGE,
+    PublishNetwork,
+    showPublishResult,
+} from "./Publish"
 import {PublishConfirmation} from "./PublishConfirmation"
 import {usePublishTarget} from "./usePublishTarget"
-import {PublishStatus, usePublishStore} from "../../../state/Publish"
 
 interface PublishIconButtonProps {
     /** The network's name as people read it, for the confirmation */
@@ -55,6 +61,7 @@ export const PublishIconButton: FC<PublishIconButtonProps> = ({
     const publishStatus = publishState?.status
     const publishedUrl = publishState?.status === PublishStatus.Published ? publishState.url : null
     const target = usePublishTarget(networkId, networkName)
+    const deployment = target ? getPublishedDeployment(networkId, target) : null
 
     const [isConfirmOpen, setIsConfirmOpen] = useState(false)
 
@@ -78,8 +85,9 @@ export const PublishIconButton: FC<PublishIconButtonProps> = ({
                 <span>
                     <IconButton
                         aria-label={label}
-                        disabled={isPublishing || (!publishedUrl && (isExpired || !target))}
+                        disabled={!publishedUrl && (isExpired || !target)}
                         id={id}
+                        loading={isPublishing}
                         onClick={(e) => {
                             e.stopPropagation()
                             if (publishedUrl) {
@@ -94,17 +102,12 @@ export const PublishIconButton: FC<PublishIconButtonProps> = ({
                             p: 0,
                             "&:hover": {color: "primary.dark"},
                             "&.Mui-disabled": {opacity: isPublishing ? 1 : 0.3},
+                            // Have to override color here to make it consistent with other action buttons
+                            "& .MuiIconButton-loadingIndicator": {color: "primary.main"},
                         }}
                     >
-                        {isPublishing ? (
-                            <CircularProgress
-                                size="0.75rem"
-                                sx={{color: "primary.main"}}
-                            />
-                        ) : (
-                            // Colored on the icon itself, since the app's global CSS colors icons inside buttons
-                            <PublicIcon sx={{fontSize: "0.75rem", ...(publishedUrl && {color: "success.main"})}} />
-                        )}
+                        {/* Colored on the icon itself, since the app's global CSS colors icons inside buttons */}
+                        <PublicIcon sx={{fontSize: "0.75rem", ...(publishedUrl && {color: "success.main"})}} />
                     </IconButton>
                 </span>
             </Tooltip>
@@ -119,10 +122,12 @@ export const PublishIconButton: FC<PublishIconButtonProps> = ({
                         displayName={displayName}
                         id={`${id}-confirm`}
                         hasTheme={Boolean(publishState)}
+                        networkName={deployment?.name ?? networkName}
+                        canRename={!deployment}
                         onCancel={() => setIsConfirmOpen(false)}
-                        onConfirm={(refreshTheme) => {
+                        onConfirm={(refreshTheme, publishName) => {
                             setIsConfirmOpen(false)
-                            void publish(network, hocon, target, refreshTheme).then((result) =>
+                            void publish(network, hocon, target, refreshTheme, publishName).then((result) =>
                                 showPublishResult(networkName, result)
                             )
                         }}
