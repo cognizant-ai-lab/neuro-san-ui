@@ -29,7 +29,7 @@ import {
 import {API_KEYS_TTL_MS, getApiKey, isLlmRouter, LLMProvider, useSettingsStore} from "../../../state/Settings"
 import {isDarkMode} from "../../../Theme/Theme"
 import {useCheckmarkFade} from "../FadingCheckmark"
-import {KeyFailure} from "./ErrorBanner"
+import {KeyFailure} from "./KeyFailure"
 import {ProviderLogo} from "./KeyInput"
 
 type CheckmarkFade = ReturnType<typeof useCheckmarkFade>

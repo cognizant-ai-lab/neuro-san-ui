@@ -420,7 +420,7 @@ describe("SettingsDialog", () => {
             expect(statusLight).toHaveAttribute("data-status", "red")
         })
 
-        it("surfaces a failed key test in the aggregated error banner", async () => {
+        it("surfaces a failed key test on its own field", async () => {
             global.fetch = mockFetch(
                 {
                     type: "error",
@@ -444,18 +444,29 @@ describe("SettingsDialog", () => {
             await user.paste(TEST_API_KEY)
             await user.click(within(apiKeyInput).getByRole("button", {name: "Test"}))
 
-            const banner = await screen.findByRole("alert")
+            const fieldAlert = await within(apiKeyInput).findByRole("alert")
             expect(
-                within(banner).getByText(
+                within(fieldAlert).getByText(
                     `Anthropic — ${httpStatus[httpStatus.UNAUTHORIZED]} (${httpStatus.UNAUTHORIZED})`
                 )
             ).toBeInTheDocument()
-            expect(within(banner).getByText("invalid x-api-key")).toBeInTheDocument()
+            expect(within(fieldAlert).getByText("invalid x-api-key")).toBeInTheDocument()
+            expect(inputBox).toHaveAccessibleDescription(/Anthropic.*invalid x-api-key/u)
+            expect(inputBox).toBeInvalid()
+            expect(
+                within(screen.getByTestId("settings-dialog-openai-input")).getByPlaceholderText("sk-...")
+            ).not.toBeInvalid()
 
-            // Editing the key clears the failure from the banner
+            // Editing this key clears its field error and resets the test state.
             await user.click(inputBox)
             await user.paste("more")
-            expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+            expect(within(apiKeyInput).queryByRole("alert")).not.toBeInTheDocument()
+            expect(inputBox).not.toBeInvalid()
+            expect(inputBox).not.toHaveAccessibleDescription()
+            expect(within(apiKeyInput).getByTestId("settings-dialog-anthropic-status-light")).toHaveAttribute(
+                "data-status",
+                "unknown"
+            )
         })
 
         it("allows user to request that API keys be forgotten", async () => {
