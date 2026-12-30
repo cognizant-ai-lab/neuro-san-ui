@@ -29,13 +29,6 @@ across the codebase.
 @node_modules/@cognizant-ai-lab/dev-common/Agents/all.md
 ```
 
-Or pick topics:
-
-```text
-@node_modules/@cognizant-ai-lab/dev-common/Agents/typescript.md
-@node_modules/@cognizant-ai-lab/dev-common/Agents/react-mui.md
-@node_modules/@cognizant-ai-lab/dev-common/Agents/testing.md
-@node_modules/@cognizant-ai-lab/dev-common/Agents/git-github.md
-```
+Or pick topics individually from the files under `Agents/`.
 
 Keep project-specific instructions in the project's own `AGENTS.md` and import it after these with `@AGENTS.md`.
