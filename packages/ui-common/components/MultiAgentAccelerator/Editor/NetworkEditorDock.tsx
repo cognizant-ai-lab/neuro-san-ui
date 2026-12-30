@@ -1,4 +1,5 @@
 import CloseIcon from "@mui/icons-material/Close"
+import StopIcon from "@mui/icons-material/Stop"
 import {AlertColor} from "@mui/material/Alert"
 import Backdrop from "@mui/material/Backdrop"
 import Box from "@mui/material/Box"
@@ -358,7 +359,7 @@ export const NetworkEditorDock: FC<NetworkEditorDockProps> = ({
                         </Typography>
                         <Typography
                             variant="body2"
-                            color="text.secondary"
+                            color="textSecondary"
                         >
                             {state === "confirmingWait"
                                 ? "Would you like to continue waiting or cancel?"
@@ -390,11 +391,7 @@ export const NetworkEditorDock: FC<NetworkEditorDockProps> = ({
                             <Button
                                 variant="contained"
                                 color={state === "confirmingWait" ? "primary" : "error"}
-                                startIcon={
-                                    state === "confirmingWait" ? undefined : (
-                                        <span style={{fontSize: "0.7rem"}}>&#9632;</span>
-                                    )
-                                }
+                                startIcon={state === "confirmingWait" ? undefined : <StopIcon />}
                                 onClick={state === "confirmingWait" ? handleContinueWaiting : handleStopAndDiscard}
                             >
                                 {state === "confirmingWait" ? "Continue waiting" : "Stop & discard"}
@@ -428,7 +425,7 @@ export const NetworkEditorDock: FC<NetworkEditorDockProps> = ({
                             {dockPrompt && (
                                 <Typography
                                     variant="body2"
-                                    color="text.secondary"
+                                    color="textSecondary"
                                     sx={{mt: 0.25, overflowWrap: "anywhere"}}
                                 >
                                     {dockPrompt}
@@ -438,7 +435,7 @@ export const NetworkEditorDock: FC<NetworkEditorDockProps> = ({
                         <Button
                             variant="outlined"
                             size="small"
-                            startIcon={<span style={{fontSize: "0.65rem"}}>&#9632;</span>}
+                            startIcon={<StopIcon />}
                             onClick={handleStopClick}
                             sx={{
                                 whiteSpace: "nowrap",
@@ -575,7 +572,7 @@ export const NetworkEditorDock: FC<NetworkEditorDockProps> = ({
                     <Button
                         variant="contained"
                         onClick={() => void handleApply()}
-                        disabled={isPending || !dockPrompt.trim()}
+                        disabled={!dockPrompt.trim()}
                         sx={{
                             fontSize: 16,
                             marginBottom: "1px",
@@ -585,14 +582,8 @@ export const NetworkEditorDock: FC<NetworkEditorDockProps> = ({
                             paddingBottom: 0.3,
                             whiteSpace: "nowrap",
                         }}
-                        startIcon={
-                            isPending ? (
-                                <CircularProgress
-                                    size={16}
-                                    color="inherit"
-                                />
-                            ) : undefined
-                        }
+                        loading={isPending}
+                        loadingPosition="start"
                     >
                         {isPending ? "Applying..." : "Apply"}
                     </Button>

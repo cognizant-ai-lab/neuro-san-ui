@@ -348,6 +348,7 @@ export const Index: FC & CustomPageProps = Object.assign(
                                         height={45}
                                         src="/cognizant-logo-white.svg"
                                         alt="Cognizant Logo"
+                                        loading="eager"
                                     />
                                 </Link>
                             </NavbarLogo>

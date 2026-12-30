@@ -20,7 +20,6 @@ import {
     saveOpenAiApiKey,
 } from "../../../../../../__tests__/common/NeuroSanBrowserSessionMock"
 import {withStrictMocks} from "../../../../../../__tests__/common/strictMocks"
-import {mockFetch} from "../../../../../../__tests__/common/TestUtils"
 import {getBrandingSuggestions} from "../../../../controller/agent/BrandingSuggestions"
 import BRANDING_SUGGESTER_NETWORK from "../../../../controller/agent/networks/branding_suggester.json"
 import {createNeuroSanBrowserSession} from "../../../../controller/agent/NeuroSanBrowser/Session"
@@ -48,20 +47,13 @@ describe("Controller/Agent/getBrandingSuggestions", () => {
         useSettingsStore.getState().resetSettings()
     })
 
-    it("gets branding suggestions from the server when the user has no OpenAI key", async () => {
-        global.fetch = mockFetch(SUGGESTIONS)
+    it("gets no branding suggestions when the user has no OpenAI key", async () => {
+        await expect(getBrandingSuggestions(COMPANY)).resolves.toBeNull()
 
-        await expect(getBrandingSuggestions(COMPANY)).resolves.toEqual(SUGGESTIONS)
-
-        expect(global.fetch).toHaveBeenCalledExactlyOnceWith(
-            "/api/branding",
-            expect.objectContaining({method: "POST", body: JSON.stringify({company: COMPANY})})
-        )
         expect(createNeuroSanBrowserSession).not.toHaveBeenCalled()
     })
 
     it("gets branding suggestions in the browser when the user has an OpenAI key", async () => {
-        global.fetch = vi.fn()
         const streamingChat = mockNeuroSanBrowserSession([{response: {text: JSON.stringify(SUGGESTIONS)}}])
         saveOpenAiApiKey()
 
@@ -76,6 +68,5 @@ describe("Controller/Agent/getBrandingSuggestions", () => {
                 user_message: expect.objectContaining({text: JSON.stringify({company: COMPANY})}),
             })
         )
-        expect(global.fetch).not.toHaveBeenCalled()
     })
 })

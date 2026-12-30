@@ -23,6 +23,9 @@ import {
     ENABLE_GOOGLE_ANALYTICS_ENV_VAR,
     ENABLE_PUBLISHING_ENV_VAR,
     GA_MEASUREMENT_ID_ENV_VAR,
+    NEURO_SAN_DEV_COOKIE_ENV_VAR,
+    NEURO_SAN_DEV_PROXY_PATH,
+    NEURO_SAN_SERVER_URL_ENV_VAR,
     PUBLISH_SERVER_URL_ENV_VAR,
 } from "../../../../Const"
 import handler from "../../../../pages/api/environment"
@@ -171,5 +174,20 @@ describe("Environment API handler", () => {
             publishServerUrl: undefined,
             supportEmailAddress: undefined,
         } satisfies Required<EnvironmentResponse>)
+    })
+
+    it("points the Neuro SAN URL at the dev proxy when it's on", () => {
+        vi.stubEnv("NODE_ENV", "development")
+        vi.stubEnv(NEURO_SAN_SERVER_URL_ENV_VAR, "https://api.example.com")
+        vi.stubEnv(NEURO_SAN_DEV_COOKIE_ENV_VAR, "AWSELBAuthSessionCookie-0=abc")
+
+        const {req, res} = createMocks({headers: {host: "localhost:3000"}})
+
+        handler(req, res)
+
+        expect(res._getJSONData()).toMatchObject<Partial<EnvironmentResponse>>({
+            backendNeuroSanApiUrl: `http://localhost:3000${NEURO_SAN_DEV_PROXY_PATH}`,
+        })
+        vi.unstubAllEnvs()
     })
 })
