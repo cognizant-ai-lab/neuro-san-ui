@@ -55,3 +55,9 @@ For [neuro-san-studio](https://github.com/cognizant-ai-lab/neuro-san-studio), se
 ### neuro-san (core)
 
 For the core [neuro-san](https://github.com/cognizant-ai-lab/neuro-san) framework, see [Creating a new agent network](https://github.com/cognizant-ai-lab/neuro-san#creating-a-new-agent-network) for how to register the downloaded file and run it.
+
+## API Keys
+
+In **Settings**, under **API Keys**, you can save your own keys for OpenAI, Anthropic, Google, or an LLM router that uses the OpenAI API format (like LiteLLM or OpenRouter). Keys stay in your browser for the session and are sent with your requests to Neuro SAN. See **How are my keys stored and used?** in Settings for details.
+
+An LLM router needs its base URL too. OpenAI and router keys go to Neuro SAN in the same field, so a request can only carry one of them. If both are saved, the OpenAI key is used.
