@@ -19,7 +19,7 @@ limitations under the License.
  */
 
 import {createTheme, ThemeProvider} from "@mui/material/styles"
-import {fireEvent, render, screen, waitFor, within} from "@testing-library/react"
+import {act, fireEvent, render, screen, waitFor, within} from "@testing-library/react"
 import {userEvent, UserEvent} from "@testing-library/user-event"
 import {ComponentProps} from "react"
 
@@ -229,7 +229,7 @@ describe("Navbar", () => {
         expect(toggle).toHaveAttribute("aria-haspopup", "true")
         expect(toggle).not.toHaveAttribute("aria-expanded")
 
-        toggle.focus()
+        act(() => toggle.focus())
         await user.keyboard("{Enter}")
 
         const menu = await screen.findByRole("menu", {name: toggleName})
@@ -373,13 +373,15 @@ describe("Navbar", () => {
         expect(onStartTour).toHaveBeenCalledTimes(1)
     })
 
-    it("does not use client-side navigation when a modifier key is held", () => {
+    it("does not use client-side navigation when a modifier key is held", async () => {
         const onNavigate = vi.fn()
         const preventNavigation = (event: Event) => event.preventDefault()
         document.addEventListener("click", preventNavigation)
         renderNavbar("/multiAgentAccelerator", onNavigate)
 
-        fireEvent.click(screen.getByRole("link", {hidden: true, name: "User Guide"}), {metaKey: true})
+        await user.keyboard("{Meta>}")
+        await user.click(screen.getByRole("link", {hidden: true, name: "User Guide"}))
+        await user.keyboard("{/Meta}")
 
         document.removeEventListener("click", preventNavigation)
         expect(onNavigate).not.toHaveBeenCalled()

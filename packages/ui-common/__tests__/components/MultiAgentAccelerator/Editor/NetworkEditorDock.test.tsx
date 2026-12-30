@@ -39,9 +39,8 @@ const KEEP_APPLYING_BUTTON = "Keep applying"
 const LONG_WAIT_TITLE = "Applying changes to the network is taking longer than expected."
 // display_as value marking an editable LLM agent node.
 const PROMPT_PLACEHOLDER = "Describe a change to the network"
-// These buttons render a ■ startIcon, so their accessible name isn't a clean string; match the label.
-const STOP_BUTTON = /stop/iu
-const STOP_DISCARD_BUTTON = /stop & discard/iu
+const STOP_BUTTON = "Stop"
+const STOP_DISCARD_BUTTON = "Stop & discard"
 
 //#endregion Constants
 

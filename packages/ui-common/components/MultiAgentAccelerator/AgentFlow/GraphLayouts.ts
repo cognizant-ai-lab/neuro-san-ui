@@ -18,21 +18,18 @@ limitations under the License.
  * Graph layout algorithms and associated functions for the agent network.
  */
 import dagre from "@dagrejs/dagre"
-import {Edge, MarkerType, Node as RFNode} from "@xyflow/react"
+import {Edge, MarkerType, Rect, Node as RFNode, XYPosition} from "@xyflow/react"
 import cloneDeep from "lodash-es/cloneDeep.js"
 
-import {AgentConversation} from "../AgentConversations"
-import {AgentNodeProps, FRONTMAN_SIZE_MULTIPLIER, NODE_HEIGHT, NODE_WIDTH} from "./AgentNode"
 import {AgentIconSuggestions} from "../../../controller/Types/AgentIconSuggestions"
 import {ConnectivityInfo} from "../../../generated/neuro-san/NeuroSanClient"
 import {cleanUpAgentName} from "../../../utils/AgentName"
 import {KNOWN_MESSAGE_TYPES_FOR_PLASMA} from "../../AgentChat/Common/Utils"
+import {AgentConversation} from "../AgentConversations"
 import {BASE_RADIUS, DEFAULT_FRONTMAN_X_POS, DEFAULT_FRONTMAN_Y_POS, LEVEL_SPACING} from "../const"
-import {getFrontman, getParentAgents, getParents} from "./GraphStructure"
 import {isEditableAgent} from "../TemporaryNetworks"
-import {ThoughtBubbleEdgeShape} from "../ThoughtBubbles/ThoughtBubbleEdge"
-
-export const MAX_GLOBAL_THOUGHT_BUBBLES = 5
+import {AgentNodeProps, FRONTMAN_SIZE_MULTIPLIER, NODE_HEIGHT, NODE_WIDTH} from "./AgentNode"
+import {getFrontman, getParentAgents, getParents} from "./GraphStructure"
 
 const FRONTMAN_OFFSET_X = (NODE_WIDTH * (FRONTMAN_SIZE_MULTIPLIER - 1)) / 2
 const FRONTMAN_OFFSET_Y = (NODE_HEIGHT * (FRONTMAN_SIZE_MULTIPLIER - 1)) / 2
@@ -43,35 +40,6 @@ const FRONTMAN_OFFSET_Y = (NODE_HEIGHT * (FRONTMAN_SIZE_MULTIPLIER - 1)) / 2
 export type LayoutResult = {
     nodes: RFNode<AgentNodeProps>[]
     edges: Edge[]
-}
-
-export const addThoughtBubbleEdge = (
-    thoughtBubbleEdges: Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>,
-    conversationId: string,
-    edge: ThoughtBubbleEdgeShape
-) => {
-    // Add with timestamp for age-based cleanup
-    thoughtBubbleEdges.set(conversationId, {
-        edge,
-        timestamp: Date.now(),
-    })
-
-    // Enforce max limit - remove oldest if over limit
-    if (thoughtBubbleEdges.size > MAX_GLOBAL_THOUGHT_BUBBLES) {
-        const entries = [...thoughtBubbleEdges.entries()]
-        const sorted = entries.sort((a, b) => a[1].timestamp - b[1].timestamp)
-        const toRemove = sorted.slice(0, sorted.length - MAX_GLOBAL_THOUGHT_BUBBLES)
-
-        toRemove.forEach(([id]) => {
-            thoughtBubbleEdges.delete(id)
-        })
-    }
-}
-
-const getThoughtBubbleEdges = (
-    thoughtBubbleEdges: Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>
-): ThoughtBubbleEdgeShape[] => {
-    return [...thoughtBubbleEdges.values()].map((item) => item.edge)
 }
 
 // Helper function for plasma edges to check if two agents are in the same conversation
@@ -87,10 +55,76 @@ const areInSameConversation = (
         .some((conversation) => conversation.agents.has(sourceAgent) && conversation.agents.has(targetAgent))
 }
 
+// An agent is active while it takes part in any current conversation
+const isInConversation = (conversations: AgentConversation[] | null, agentId: string): boolean =>
+    conversations?.some((conversation) => conversation.agents.has(agentId)) ?? false
+
+/** Colors for the agent nodes: one for the active agents, and a palette for coloring by depth or heat */
+type NodeColors = {
+    readonly active: string
+    readonly palette: readonly string[]
+}
+
+/**
+ * Returns each agent's fill color and call count. Active agents get the active color. With call counts (heatmap
+ * coloring), the others are colored by their calls relative to the busiest agent's; without, by their depth.
+ */
+const getNodeColoring = (
+    {active, palette}: NodeColors,
+    agentCounts?: ReadonlyMap<string, number>
+): ((agentId: string, depth: number, isActive: boolean) => Pick<AgentNodeProps, "backgroundColor" | "callCount">) => {
+    const maxCount = agentCounts ? Math.max(0, ...agentCounts.values()) : 0
+
+    return (agentId, depth, isActive) => {
+        const callCount = agentCounts ? (agentCounts.get(agentId) ?? 0) : undefined
+        const heat = maxCount > 0 ? callCount / maxCount : 0
+
+        let backgroundColor: string
+        if (isActive) {
+            backgroundColor = active
+        } else if (callCount === undefined) {
+            backgroundColor = palette[depth % palette.length]
+        } else {
+            backgroundColor = palette[Math.floor(heat * (palette.length - 1))]
+        }
+
+        return {backgroundColor, callCount}
+    }
+}
+
 // #region: Constants
 
 // Name for custom node
 const AGENT_NODE_TYPE_NAME = "agentNode"
+
+/** Center of the radial layout: the middle of the Frontman node. Agents sit on rings around it. */
+export const RADIAL_CENTER: XYPosition = {
+    x: DEFAULT_FRONTMAN_X_POS + NODE_WIDTH / 2,
+    y: DEFAULT_FRONTMAN_Y_POS + NODE_HEIGHT / 2,
+}
+
+/** Radius of the ring the agents at `depth` sit on in the radial layout */
+export const getRingRadius = (depth: number): number => BASE_RADIUS + depth * LEVEL_SPACING
+
+/**
+ * Square centered on the Frontman that holds the outer ring, with a node's width to spare, and every node where it
+ * currently is (the user may have dragged some): framing it keeps the Frontman in the middle with everything in view.
+ */
+export const getRadialBounds = (nodeBounds: Rect, levelCount: number): Rect => {
+    const {x, y} = RADIAL_CENTER
+    const halfSize = Math.max(
+        getRingRadius(levelCount - 1) + NODE_WIDTH,
+        x - nodeBounds.x,
+        nodeBounds.x + nodeBounds.width - x,
+        y - nodeBounds.y,
+        nodeBounds.y + nodeBounds.height - y
+    )
+    return {x: x - halfSize, y: y - halfSize, width: 2 * halfSize, height: 2 * halfSize}
+}
+
+/** Number of depth levels in a laid-out network, counting the Frontman's level 0 */
+export const getLevelCount = (nodes: readonly RFNode<AgentNodeProps>[]): number =>
+    nodes.reduce((max, node) => Math.max(node.data.depth, max), 0) + 1
 
 // #endregion: Constants
 
@@ -121,14 +155,15 @@ const isNodeEditable = (displayAs: string | undefined, isTemporaryNetwork: boole
 
 /** * Shared options for graph layout functions. */
 export type LayoutOptions = {
-    readonly agentCounts: Map<string, number>
+    /** How many times each agent was called. Omit when not coloring by heatmap. */
+    readonly agentCounts?: Map<string, number>
+    readonly nodeColors: NodeColors
     readonly agentIconSuggestions?: AgentIconSuggestions | null
     readonly agentsInNetwork: ConnectivityInfo[]
     readonly currentConversations: AgentConversation[] | null
     readonly isAgentNetworkDesignerMode: boolean
     readonly isAwaitingLlm: boolean
     readonly isTemporaryNetwork?: boolean
-    readonly thoughtBubbleEdges: Map<string, {edge: ThoughtBubbleEdgeShape; timestamp: number}>
     readonly useNativeNames: boolean
 }
 
@@ -140,11 +175,12 @@ export const layoutRadial = ({
     isAgentNetworkDesignerMode,
     isAwaitingLlm,
     isTemporaryNetwork = false,
-    thoughtBubbleEdges,
+    nodeColors,
     useNativeNames,
 }: LayoutOptions): LayoutResult => {
     const nodesInNetwork: RFNode<AgentNodeProps>[] = []
     const edgesInNetwork: Edge[] = []
+    const colorNode = getNodeColoring(nodeColors, agentCounts)
 
     // Compute depth of each node using breadth-first traversal
     const nodeDepths = new Map<string, number>()
@@ -188,7 +224,7 @@ export const layoutRadial = ({
     // Use currentConversations for plasma edges and node highlighting (cleared at network end)
 
     nodesByDepth.forEach((nodeIds, depth) => {
-        const radius = BASE_RADIUS + depth * LEVEL_SPACING
+        const radius = getRingRadius(depth)
         const angleStep = (2 * Math.PI) / nodeIds.length // Divide full circle among nodes at this level
 
         nodeIds.forEach((nodeId, index) => {
@@ -240,17 +276,19 @@ export const layoutRadial = ({
                 }
             }
 
+            // Current conversations are cleared at the end of a network run
+            const isActive = isInConversation(currentConversations, nodeId)
+
             nodesInNetwork.push({
                 id: nodeId,
                 type: AGENT_NODE_TYPE_NAME,
                 data: {
-                    agentCounts,
+                    ...colorNode(nodeId, depth, isActive),
                     agentName: useNativeNames ? nodeId : cleanUpAgentName(nodeId),
                     depth,
                     displayAs,
-                    // Use current conversations for node highlighting (cleared at end)
-                    getConversations: () => currentConversations,
-                    isAwaitingLlm,
+                    isActive,
+                    showHandles: !isAwaitingLlm,
                     agentIconSuggestion: agentIconSuggestions?.[nodeId],
                     isEditable: isNodeEditable(displayAs, isTemporaryNetwork),
                 },
@@ -269,14 +307,6 @@ export const layoutRadial = ({
         })
     })
 
-    // Add thought bubble edges from cache to avoid duplicates across layout recalculations
-    const bubbleEdges = getThoughtBubbleEdges(thoughtBubbleEdges)
-    const thoughtBubbleEdgesToAdd = bubbleEdges.filter((edge: ThoughtBubbleEdgeShape) =>
-        edgesInNetwork.every((existing: Edge) => existing.id !== edge.id && edge.type === "thoughtBubbleEdge")
-    )
-
-    edgesInNetwork.push(...thoughtBubbleEdgesToAdd)
-
     return {nodes: nodesInNetwork, edges: edgesInNetwork}
 }
 
@@ -288,11 +318,12 @@ export const layoutLinear = ({
     isAgentNetworkDesignerMode,
     isAwaitingLlm,
     isTemporaryNetwork = false,
-    thoughtBubbleEdges,
+    nodeColors,
     useNativeNames,
 }: LayoutOptions): LayoutResult => {
     const nodesInNetwork: RFNode<AgentNodeProps>[] = []
     const edgesInNetwork: Edge[] = []
+    const colorNode = getNodeColoring(nodeColors, agentCounts)
 
     // Do these calculations outside the loop for efficiency
     const parentAgents = getParentAgents(agentsInNetwork)
@@ -306,13 +337,14 @@ export const layoutLinear = ({
             id: nodeId,
             type: AGENT_NODE_TYPE_NAME,
             data: {
-                agentCounts,
                 agentName: useNativeNames ? nodeId : cleanUpAgentName(nodeId),
                 displayAs,
-                // Use current conversations for node highlighting (cleared at end)
-                getConversations: () => currentConversations,
-                isAwaitingLlm,
-                depth: undefined, // Depth will be computed later,
+                // Current conversations are cleared at the end of a network run
+                isActive: isInConversation(currentConversations, nodeId),
+                showHandles: !isAwaitingLlm,
+                // Depth, and the colors that depend on it, are computed later
+                backgroundColor: undefined,
+                depth: undefined,
                 agentIconSuggestion: agentIconSuggestions?.[nodeId],
                 isEditable: isNodeEditable(displayAs, isTemporaryNetwork),
             },
@@ -345,14 +377,6 @@ export const layoutLinear = ({
             }
         }
     })
-
-    // Add thought bubble edges from cache to avoid duplicates across layout recalculations
-    const bubbleEdges = getThoughtBubbleEdges(thoughtBubbleEdges)
-    const thoughtBubbleEdgesToAdd = bubbleEdges.filter((edge: Edge) =>
-        edgesInNetwork.every((existing: Edge) => existing.id !== edge.id && edge.type === "thoughtBubbleEdge")
-    )
-
-    edgesInNetwork.push(...thoughtBubbleEdgesToAdd)
 
     const dagreGraph = new dagre.graphlib.Graph()
     dagreGraph.setDefaultEdgeLabel(() => ({}))
@@ -394,9 +418,11 @@ export const layoutLinear = ({
 
         // Depth is index of x position in xPositions array
         // Create a new data object with updated depth
+        const depth = xPositions.indexOf(nodeWithPosition.x)
         node.data = {
             ...node.data,
-            depth: xPositions.indexOf(nodeWithPosition.x),
+            ...colorNode(node.id, depth, node.data.isActive),
+            depth,
         }
     })
 
@@ -406,14 +432,6 @@ export const layoutLinear = ({
         isAwaitingLlm && !isAgentNetworkDesignerMode
             ? edgesInNetwork.filter((edge) => areInSameConversation(currentConversations, edge.source, edge.target))
             : edgesInNetwork
-
-    // Add thought bubble edges from cache to avoid duplicates across layout recalculations
-    const globalBubbleEdges = getThoughtBubbleEdges(thoughtBubbleEdges)
-    const thoughtBubbles = globalBubbleEdges.filter((edge: ThoughtBubbleEdgeShape) =>
-        filteredEdges.every((existing: Edge) => existing.id !== edge.id)
-    )
-
-    filteredEdges.push(...thoughtBubbles)
 
     return {nodes: nodesTmp, edges: filteredEdges}
 }

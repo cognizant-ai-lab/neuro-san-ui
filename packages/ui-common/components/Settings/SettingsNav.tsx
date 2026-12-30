@@ -68,11 +68,11 @@ export const getSectionAnchorId = (id: string, key: string) => `${id}-section-${
  */
 const useScrollSpy = (container: HTMLElement | null, anchorIds: readonly string[]) => {
     const [activeId, setActiveId] = useState<string | undefined>(anchorIds[0])
-    const lockUntil = useRef<number>(0)
+    const lockUntilRef = useRef<number>(0)
     const idsKey = anchorIds.join("|")
 
     const lock = useCallback((ms: number = CLICK_LOCK_MS) => {
-        lockUntil.current = Date.now() + ms
+        lockUntilRef.current = Date.now() + ms
     }, [])
 
     useEffect(() => {
@@ -84,7 +84,7 @@ const useScrollSpy = (container: HTMLElement | null, anchorIds: readonly string[
         const intersecting = new Map<string, boolean>()
 
         const pick = () => {
-            if (Date.now() < lockUntil.current) {
+            if (Date.now() < lockUntilRef.current) {
                 return
             }
 

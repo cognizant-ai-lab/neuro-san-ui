@@ -45,14 +45,14 @@ describe("FormattedMarkdown component tests", () => {
         )
 
         expect(container.querySelector(".formatted-markdown-block")).not.toBeNull()
-        expect(container.querySelector(".formatted-node")).not.toBeNull()
+        screen.getByText("node")
     })
 
     it("Marks only the last block as streaming while streaming", () => {
         const {container} = render(
             <FormattedMarkdown
                 id="test-streaming"
-                isStreaming={true}
+                isAwaitingLlm={true}
                 nodesList={["first text", <span key="n">node</span>, "last text"]}
                 style={{}}
                 wrapLongLines={false}
@@ -210,6 +210,41 @@ describe("FormattedMarkdown component tests", () => {
         // Markdown string is present. Single unconditional assertion avoids
         // jest/no-conditional-expect.
         expect(anchorOrHtml).toMatch(/_blank|\[site\]\(http:\/\/example.com\)/u)
+    })
+
+    it.each([
+        ["iframe", '<iframe srcdoc="<script>alert(1)</script>"></iframe>', "iframe"],
+        ["script", "<script>alert(1)</script>", "script"],
+        ["style", "<style>body{display:none}</style>", "style"],
+        ["form", '<form action="https://evil.example"><input name="x"></form>', "form"],
+        ["event handler", '<img src="x.png" onerror="alert(1)">', "[onerror]"],
+        ["javascript link", '<a href="javascript:alert(1)">click</a>', "a[href^='javascript']"],
+    ])("Strips dangerous raw HTML from chat output: %s", (_name, html, selector) => {
+        const {container} = render(
+            <FormattedMarkdown
+                id="test-sanitize"
+                nodesList={[`Before ${html} after`]}
+                style={{}}
+                wrapLongLines={false}
+            />
+        )
+
+        expect(container.querySelector(selector)).toBeNull()
+    })
+
+    it("Keeps safe raw HTML and heading ids", () => {
+        render(
+            <FormattedMarkdown
+                id="test-safe-html"
+                nodesList={["# My Heading\n\n<details><summary>More</summary>Hidden <b>bold</b></details>"]}
+                style={{}}
+                wrapLongLines={false}
+            />
+        )
+
+        expect(screen.getByRole("heading", {name: "My Heading"})).toHaveAttribute("id", "my-heading")
+        screen.getByText("More")
+        expect(screen.getByText("bold").tagName).toBe("B")
     })
 
     it("Handles null nodes in list", async () => {

@@ -19,13 +19,19 @@ import Box from "@mui/material/Box"
 import Tooltip from "@mui/material/Tooltip"
 import {FC, useState} from "react"
 
-import {openInNewTab, publish, PUBLISH_SETTINGS_REQUIRED_MESSAGE, showPublishResult} from "./Publish"
-import {PublishConfirmation} from "./PublishConfirmation"
-import {usePublishTarget} from "./usePublishTarget"
 import {useEnvironmentStore} from "../../../state/Environment"
 import {PublishStatus, usePublishServerUrl, usePublishStore} from "../../../state/Publish"
 import {useTempNetworksStore} from "../../../state/TemporaryNetworks"
 import {ActionIconButton} from "../Sidebar/ActionIconButton"
+import {
+    getPublishedDeployment,
+    openInNewTab,
+    publish,
+    PUBLISH_SETTINGS_REQUIRED_MESSAGE,
+    showPublishResult,
+} from "./Publish"
+import {PublishConfirmation} from "./PublishConfirmation"
+import {usePublishTarget} from "./usePublishTarget"
 
 interface PublishIconButtonProps {
     /** The network's name as people read it, for the confirmation */
@@ -55,6 +61,7 @@ export const PublishIconButton: FC<PublishIconButtonProps> = ({displayName, id, 
     const publishedUrl = publishState?.status === PublishStatus.Published ? publishState.url : null
     // Without a name the hook doesn't ask the server, which it shouldn't while publishing isn't available
     const target = usePublishTarget(networkId, canPublish ? networkName : undefined)
+    const deployment = target ? getPublishedDeployment(networkId, target) : null
 
     const [isConfirmOpen, setIsConfirmOpen] = useState(false)
 
@@ -80,6 +87,7 @@ export const PublishIconButton: FC<PublishIconButtonProps> = ({displayName, id, 
                         aria-label={label}
                         disabled={!publishedUrl && (isExpired || !target)}
                         id={id}
+                        loading={isPublishing}
                         onClick={(e) => {
                             e.stopPropagation()
                             if (publishedUrl) {
@@ -88,13 +96,14 @@ export const PublishIconButton: FC<PublishIconButtonProps> = ({displayName, id, 
                                 setIsConfirmOpen(true)
                             }
                         }}
-                        loading={isPublishing}
                         size="small"
                         sx={{
                             // The spinner stays fully visible, unlike a disabled icon
                             "&.Mui-disabled": {opacity: isPublishing ? 1 : 0.3},
                             // The app's global CSS keeps icons colored, so hide the globe behind the loading spinner
                             "&.MuiIconButton-loading .MuiSvgIcon-root": {visibility: "hidden"},
+                            // Have to override color here to make it consistent with other action buttons
+                            "& .MuiIconButton-loadingIndicator": {color: "primary.main"},
                         }}
                     >
                         {/* Colored on the icon itself, since the app's global CSS colors icons inside buttons */}
@@ -113,15 +122,18 @@ export const PublishIconButton: FC<PublishIconButtonProps> = ({displayName, id, 
                         displayName={displayName}
                         id={`${id}-confirm`}
                         hasTheme={Boolean(publishState)}
+                        networkName={deployment?.name ?? networkName}
+                        canRename={!deployment}
                         onCancel={() => setIsConfirmOpen(false)}
-                        onConfirm={(refreshTheme) => {
+                        onConfirm={(refreshTheme, publishName) => {
                             setIsConfirmOpen(false)
                             void publish(
                                 {id: networkId, name: networkName},
                                 displayName,
                                 hocon,
                                 target,
-                                refreshTheme
+                                refreshTheme,
+                                publishName
                             ).then((result) => showPublishResult(networkName, result))
                         }}
                         target={target}

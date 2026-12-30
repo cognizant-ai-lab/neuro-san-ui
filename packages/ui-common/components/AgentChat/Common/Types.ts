@@ -28,10 +28,7 @@ export const isLegacyAgentType = (agent: string) => {
 
 // Agents which are known to provide a predictable "Final Answer" response
 export const givesFinalAnswer = (agent: CombinedAgentType) => {
-    return (
-        !isLegacyAgentType(agent) ||
-        [LegacyAgentType.ChatBot, LegacyAgentType.DMSChat].includes(agent as LegacyAgentType)
-    )
+    return !isLegacyAgentType(agent) || agent === LegacyAgentType.ChatBot || agent === LegacyAgentType.DMSChat
 }
 
 export type CombinedAgentType = LegacyAgentType | string

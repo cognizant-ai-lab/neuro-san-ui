@@ -45,7 +45,10 @@ describe("KeepWaitingPrompt", () => {
             />
         )
 
-    const waitLong = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+    const waitLong = (ms: number) =>
+        act(() => {
+            vi.advanceTimersByTime(ms)
+        })
 
     beforeEach(() => {
         vi.useFakeTimers({shouldAdvanceTime: true})

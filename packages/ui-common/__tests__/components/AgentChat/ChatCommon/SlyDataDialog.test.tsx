@@ -388,6 +388,8 @@ describe("SlyDataDialog", () => {
     it("ignores a file selection that contains no file", () => {
         renderDialog()
 
+        // userEvent.upload fires no change event for an empty selection, so fireEvent is the only way to cover this
+        // eslint-disable-next-line testing-library/prefer-user-event -- see above
         fireEvent.change(screen.getByTestId(`${DIALOG_ID}-file-input`), {target: {files: []}})
 
         expect(getEditor()).toHaveValue("{}")

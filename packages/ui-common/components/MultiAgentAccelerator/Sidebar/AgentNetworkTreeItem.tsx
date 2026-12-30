@@ -18,11 +18,12 @@ import {useTreeItem} from "@mui/x-tree-view/useTreeItem"
 import {motion} from "motion/react"
 import {FC, useRef} from "react"
 
-import {ActionIconButton} from "./ActionIconButton"
-import {AgentNetworkTreeItemModel} from "./TreeBuilder"
 import {getSheen, SHEEN_EASE, sheenGradient} from "../../../Theme/sheen"
 import {downloadFile} from "../../../utils/File"
+import {getMuiIconName} from "../../../utils/MuiIcons"
 import {PublishIconButton} from "../Publish/PublishIconButton"
+import {ActionIconButton} from "./ActionIconButton"
+import {AgentNetworkTreeItemModel} from "./TreeBuilder"
 
 //#region Constants
 
@@ -134,9 +135,10 @@ export const AgentNetworkTreeItem: FC<AgentNetworkNodeProps> = ({
     // If the item is a child (i.e., a network), we want to render an icon next to it.
     if (isChild) {
         if (iconNameSuggestion) {
-            if (MuiIcons[iconNameSuggestion as keyof typeof MuiIcons]) {
+            const iconName = getMuiIconName(iconNameSuggestion)
+            if (iconName) {
                 // If the icon name suggestion is valid, use it to render the icon
-                const IconComponent = MuiIcons[iconNameSuggestion as keyof typeof MuiIcons]
+                const IconComponent = MuiIcons[iconName]
                 muiIconElement = <IconComponent sx={{fontSize: "1rem"}} />
             } else {
                 // If the icon name suggestion is not valid, use a default icon
@@ -314,7 +316,7 @@ export const AgentNetworkTreeItem: FC<AgentNetworkNodeProps> = ({
                         )}
                     </Box>
                 </TreeItemContent>
-                {children && <TreeItemGroupTransition {...getGroupTransitionProps()} />}
+                {Boolean(children) && <TreeItemGroupTransition {...getGroupTransitionProps()} />}
             </TreeItemRoot>
         </TreeItemProvider>
     )

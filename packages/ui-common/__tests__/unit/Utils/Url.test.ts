@@ -26,7 +26,7 @@ describe("stripProtocol", () => {
     })
 
     it("tolerates missing values", () => {
-        expect(stripProtocol(undefined as unknown as string)).toBe("")
+        expect(stripProtocol(undefined)).toBe("")
     })
 })
 

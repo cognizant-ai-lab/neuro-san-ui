@@ -21,6 +21,7 @@ import {JSX as ReactJSX, ReactNode} from "react"
 import ReactMarkdown from "react-markdown"
 import SyntaxHighlighter, {SyntaxHighlighterProps} from "react-syntax-highlighter"
 import rehypeRaw from "rehype-raw"
+import rehypeSanitize from "rehype-sanitize"
 import rehypeSlug from "rehype-slug"
 import remarkGfm from "remark-gfm"
 
@@ -57,10 +58,10 @@ interface FormattedMarkdownProps {
     readonly wrapLongLines: boolean
 
     /**
-     * Whether the last Markdown block is still being streamed into. That block gets the `is-streaming` class, so a
-     * caret can be painted at the end of its text.
+     * Whether the LLM response is still streaming into the last Markdown block. That block gets the `is-streaming`
+     * class, so a caret can be painted at the end of its text.
      */
-    readonly isStreaming?: boolean
+    readonly isAwaitingLlm?: boolean
 }
 
 // Spring for message entrances; layout animations use it too, so earlier messages glide as the list grows
@@ -79,7 +80,7 @@ export const FormattedMarkdown = ({
     style,
     sx,
     wrapLongLines = false,
-    isStreaming = false,
+    isAwaitingLlm = false,
 }: FormattedMarkdownProps): ReactJSX.Element => {
     const reduceMotion = useReducedMotion()
     const entrance = reduceMotion ? {opacity: 0} : {opacity: 0, y: 14, scale: 0.98}
@@ -93,7 +94,8 @@ export const FormattedMarkdown = ({
     const getFormattedMarkdown = (stringToFormat: string, index: number): ReactJSX.Element => (
         <ReactMarkdown
             key={`${hashString(stringToFormat)}-${index}`}
-            rehypePlugins={[rehypeRaw, rehypeSlug]}
+            // Sanitize after parsing raw HTML, since LLM output is untrusted. Slug runs last so heading ids survive.
+            rehypePlugins={[rehypeRaw, rehypeSanitize, rehypeSlug]}
             remarkPlugins={[remarkGfm]}
             components={{
                 code: (codeProps) => {
@@ -159,12 +161,11 @@ export const FormattedMarkdown = ({
     // Wrap each aggregated Markdown block in an element with a stable key (its ordinal), so that a block being
     // streamed into doesn't remount (and re-run its entrance animation) every time its text changes.
     let blockCount = 0
-    let lastIsMarkdown = false
     const pushMarkdownBlock = (text: string, index: number, isLast: boolean) => {
         formattedOutput.push(
             <motion.div
                 animate={{opacity: 1, y: 0, scale: 1}}
-                className={`formatted-markdown-block${isLast && isStreaming ? " is-streaming" : ""}`}
+                className={`formatted-markdown-block${isLast && isAwaitingLlm ? " is-streaming" : ""}`}
                 initial={entrance}
                 key={`formatted-markdown-block-${blockCount}`}
                 layout={reduceMotion ? false : "position"}
@@ -174,7 +175,6 @@ export const FormattedMarkdown = ({
             </motion.div>
         )
         blockCount += 1
-        lastIsMarkdown = isLast
     }
 
     for (const [i, node] of nodesList.entries()) {
@@ -194,7 +194,6 @@ export const FormattedMarkdown = ({
             formattedOutput.push(
                 <motion.div
                     animate={{opacity: 1, y: 0, scale: 1}}
-                    className="formatted-node"
                     initial={entrance}
                     key={key}
                     layout={reduceMotion ? false : "position"}
@@ -213,7 +212,6 @@ export const FormattedMarkdown = ({
 
     return (
         <Box
-            data-streaming={isStreaming && lastIsMarkdown ? "true" : undefined}
             id={id}
             sx={sx}
         >

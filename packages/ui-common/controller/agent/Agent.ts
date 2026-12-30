@@ -18,7 +18,6 @@ limitations under the License.
  * Controller module for interacting with the Agent LLM API.
  */
 
-import {postJsonRequest} from "./IconSuggestions"
 import {
     AGENT_NETWORK_DEFINITION_KEY,
     AGENT_NETWORK_DESIGNER_ID,
@@ -41,7 +40,6 @@ import {
     FunctionResponse,
 } from "../../generated/neuro-san/NeuroSanClient"
 import {sendLlmRequest, StreamingUnit} from "../llm/LlmChat"
-import {BrandingSuggestions} from "../Types/Branding"
 
 /**
  * Insert the target agent name into the path. The paths Api enum contains values like:
@@ -61,7 +59,7 @@ const insertTargetAgent = (agent: string, path: string) => {
     return path.replace("{agent_name}", agentTmp)
 }
 
-// Response from Neuro SAN "/" root endpoint healthcheck
+// Response from Neuro SAN health check endpoint
 export interface HealthCheckResponse {
     readonly service?: string
     readonly status?: string
@@ -79,12 +77,15 @@ export interface TestConnectionResult {
     readonly success: boolean
 }
 
+// Health check path on newer Neuro SAN servers. Older servers serve the health check at the root instead.
+export const HEALTH_CHECK_PATH = "/api/v1/healthz"
+
 /**
- * Test connection for a neuro-san server.
- * @param url The neuro-san server URL.
+ * Fetch a single health check endpoint and interpret its response.
+ * @param url The full health check URL.
  * @returns An object with information about the connection test result
  */
-export const testConnection = async (url: string): Promise<TestConnectionResult> => {
+const checkHealthEndpoint = async (url: string): Promise<TestConnectionResult> => {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 2500) // 2.5s timeout
 
@@ -122,13 +123,21 @@ export const testConnection = async (url: string): Promise<TestConnectionResult>
 }
 
 /**
- * Get LLM suggestions for branding colors based on the company name. This is used to customize the UI colors
- * to match the user's company branding.
- * @param company The name of the company to get branding color suggestions for.
- * @returns A promise that resolves to a record mapping color types (e.g. "primary", "secondary") to hex color codes.
+ * Test connection for a neuro-san server. Tries the supplied URL first, then falls back to the
+ * HEALTH_CHECK_PATH endpoint under it. The test fails only if both checks fail.
+ * @param url The neuro-san server URL.
+ * @returns The result of the first successful check, or of the fallback check if both fail.
+ * @note The multiple checks are only necessary during migration to the new health check endpoint.
+ * Once all servers are updated, this can be simplified to a single check.
  */
-export const getBrandingSuggestions = async (company: string): Promise<BrandingSuggestions> =>
-    postJsonRequest<BrandingSuggestions>("/api/branding", {company})
+export const testConnection = async (url: string): Promise<TestConnectionResult> => {
+    const rootResult = await checkHealthEndpoint(url)
+    if (rootResult.success) {
+        return rootResult
+    }
+
+    return checkHealthEndpoint(`${url.replace(/\/$/u, "")}${HEALTH_CHECK_PATH}`)
+}
 
 /**
  * Get the list of available agent networks from the concierge service.
