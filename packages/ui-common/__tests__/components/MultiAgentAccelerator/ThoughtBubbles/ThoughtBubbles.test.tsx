@@ -264,18 +264,23 @@ describe("ThoughtBubbles", () => {
 
             const longText = screen.getByText(LONG_TEXT)
             expect(getBubble(LONG_TEXT)).toHaveStyle({cursor: "pointer"})
-            expect(longText).toHaveStyle({display: "-webkit-box"})
+            expect(longText).toHaveStyle({display: "-webkit-box", overflow: "clip"})
 
             await user.hover(longText)
-            expect(longText).toHaveStyle({display: "block"})
-            expect(getBubble(LONG_TEXT)).toHaveStyle({overflowY: "auto"})
+            expect(longText).toHaveStyle({display: "block", overflow: "auto"})
+            expect(getBubble(LONG_TEXT)).toHaveStyle({
+                display: "flex",
+                flexDirection: "column",
+                height: `${BUBBLE_HEIGHT}px`,
+                overflow: "hidden",
+            })
 
             await user.unhover(longText)
             await advance(HOVER_CLEAR_DELAY_MS - 1)
             expect(longText).toHaveStyle({display: "block"})
 
             await advance(1)
-            expect(longText).toHaveStyle({display: "-webkit-box"})
+            expect(longText).toHaveStyle({display: "-webkit-box", overflow: "clip"})
         })
 
         it("Should not expand a bubble whose text fits", async () => {

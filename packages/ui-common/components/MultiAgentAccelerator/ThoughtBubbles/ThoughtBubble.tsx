@@ -111,9 +111,10 @@ const BubbleContainer = styled("div", {
     userSelect: isHovered && isTruncated ? "text" : "none",
     pointerEvents: "auto",
     wordBreak: "break-word",
-    overflow: "hidden", // Always hide overflow
-    // Enable vertical scrolling only when hovered and truncated
-    overflowY: isHovered && isTruncated ? "auto" : "hidden",
+    // Keep the gradient border outside the scrollable text.
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
     whiteSpace: "normal",
 }))
 
@@ -128,7 +129,8 @@ const TruncatedText = styled("div", {
     // -webkit-line-clamp needs -webkit-box-orient, which csstype marks deprecated
     // eslint-disable-next-line @typescript-eslint/no-deprecated
     WebkitBoxOrient: isHovered && isTruncated ? "unset" : ("vertical" as const),
-    overflow: "hidden",
+    // Clip the collapsed preview so it starts at the beginning of the text.
+    overflow: isHovered && isTruncated ? "auto" : "clip",
     textOverflow: "ellipsis",
 }))
 
