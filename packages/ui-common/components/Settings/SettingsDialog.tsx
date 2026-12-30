@@ -37,7 +37,7 @@ import {MUIDialog} from "../Common/MUIDialog"
 import {NotificationType, sendNotification} from "../Common/notification"
 import {StatusLight} from "../Common/StatusLight"
 import {CustomerLogo} from "../Logo/CustomerLogo"
-import {ByokInputs, ByokStorageTooltip, ByokUnsavedChangesModal, useByokKeyManager} from "./Byok"
+import {Inputs, StorageTooltip, UnsavedChangesModal, useKeyManager} from "./Byok"
 import {useCheckmarkFade} from "./FadingCheckmark"
 import {PublishSettings} from "./PublishSettings"
 import {Section, SettingsSectionTitle, SettingsSubsection, SubSection, SubSectionBody} from "./SettingsLayout"
@@ -141,17 +141,19 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({id, isOpen, logoService
     // BYOK state and unsaved changes lifecycle
     const {
         activeConfigs: apiKeyConfigs,
+        apiEndpoints,
         apiKeys,
         handleClose: handleSettingsClose,
         clearDrafts: clearKeyDrafts,
         handleDiscard: handleDiscardUnsavedKeys,
+        handleEndpointChange,
         handleKeyResultChange,
         handleSave: handleSaveUnsavedKeys,
         handleValueChange,
         keyFailures,
         persistKey,
         showUnsavedChangesModal,
-    } = useByokKeyManager({onClose})
+    } = useKeyManager({onClose})
 
     // Native names setting
     const useNativeNames = useSettingsStore((state) => state.settings.appearance.useNativeNames)
@@ -477,15 +479,17 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({id, isOpen, logoService
         <Section>
             <Box sx={{display: "flex", alignItems: "center", gap: theme.spacing(1)}}>
                 <SettingsSectionTitle>API Keys</SettingsSectionTitle>
-                <ByokStorageTooltip />
+                <StorageTooltip />
             </Box>
             <SettingsSubsection title="LLM Providers">
-                <ByokInputs
+                <Inputs
                     key={keyInputVersion}
+                    apiEndpoints={apiEndpoints}
                     apiKeys={apiKeys}
                     configs={apiKeyConfigs}
                     id={id}
                     keyFailures={keyFailures}
+                    onEndpointChange={handleEndpointChange}
                     onKeyResultChange={handleKeyResultChange}
                     onPersistKey={persistKey}
                     onValueChange={handleValueChange}
@@ -963,7 +967,7 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({id, isOpen, logoService
         <>
             {resetToDefaultSettingsOpen ? getConfirmationModal() : null}
             {showUnsavedChangesModal ? (
-                <ByokUnsavedChangesModal
+                <UnsavedChangesModal
                     dialogSx={unbrandedSx}
                     id={id}
                     onDiscard={handleDiscardUnsavedKeys}

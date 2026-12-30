@@ -33,7 +33,7 @@ const BYOK_TOOLTIP_TEXT =
  *
  * @return Tooltip element with explanatory text
  */
-export const ByokStorageTooltip: FC = () => (
+export const StorageTooltip: FC = () => (
     <Tooltip title={BYOK_TOOLTIP_TEXT}>
         <Typography
             sx={{

@@ -1,34 +1,34 @@
 import {render, screen} from "@testing-library/react"
 import httpStatus from "http-status"
 
-import {withStrictMocks} from "../../../../../__tests__/common/strictMocks"
-import {ApiKeyErrorBanner, ApiKeyFailure, errorTitle} from "../../../components/Settings/ApiKeyErrorBanner"
-import {KeyValidationFailure} from "../../../controller/llm/Providers"
+import {withStrictMocks} from "../../../../../../__tests__/common/strictMocks"
+import {ErrorBanner, errorTitle, KeyFailure} from "../../../../components/Settings/Byok/ErrorBanner"
+import {KeyValidationFailure} from "../../../../controller/llm/Providers"
 
 // Base result reused across the 401 cases.
 const BASE_401_RESULT: KeyValidationFailure = {ok: false, status: httpStatus.UNAUTHORIZED}
 
 const ANTHROPIC_INVALID_KEY_MESSAGE = "Anthropic invalid key error message"
-const ANTHROPIC_INVALID_KEY_FAILURE: ApiKeyFailure = {
+const ANTHROPIC_INVALID_KEY_FAILURE: KeyFailure = {
     vendor: "Anthropic",
     result: {...BASE_401_RESULT, message: ANTHROPIC_INVALID_KEY_MESSAGE},
 }
 const ANTHROPIC_CORS_MESSAGE = "Anthropic CORS error message"
-const ANTHROPIC_CORS_FAILURE: ApiKeyFailure = {
+const ANTHROPIC_CORS_FAILURE: KeyFailure = {
     vendor: "Anthropic",
     result: {...BASE_401_RESULT, message: ANTHROPIC_CORS_MESSAGE},
 }
-const ANTHROPIC_NO_MESSAGE_FAILURE: ApiKeyFailure = {vendor: "Anthropic", result: BASE_401_RESULT}
+const ANTHROPIC_NO_MESSAGE_FAILURE: KeyFailure = {vendor: "Anthropic", result: BASE_401_RESULT}
 
 const OPENAI_INVALID_KEY_MESSAGE = "OpenAI invalid key error message"
-const OPENAI_INVALID_KEY_FAILURE: ApiKeyFailure = {
+const OPENAI_INVALID_KEY_FAILURE: KeyFailure = {
     vendor: "OpenAI",
     result: {...BASE_401_RESULT, message: OPENAI_INVALID_KEY_MESSAGE},
 }
 
 // A thrown network/CORS error yields a failure with no status (see validateKey's catch).
 const OPENAI_NETWORK_ERROR_MESSAGE = "Failed to fetch"
-const OPENAI_NETWORK_FAILURE: ApiKeyFailure = {
+const OPENAI_NETWORK_FAILURE: KeyFailure = {
     vendor: "OpenAI",
     result: {ok: false, message: OPENAI_NETWORK_ERROR_MESSAGE},
 }
@@ -37,15 +37,15 @@ const ANTHROPIC_AUTH_FAILED_TITLE = errorTitle(ANTHROPIC_INVALID_KEY_FAILURE)
 const OPENAI_AUTH_FAILED_TITLE = errorTitle(OPENAI_INVALID_KEY_FAILURE)
 const OPENAI_NETWORK_TITLE = errorTitle(OPENAI_NETWORK_FAILURE)
 
-const renderBanner = (failures: readonly ApiKeyFailure[]) =>
+const renderBanner = (failures: readonly KeyFailure[]) =>
     render(
-        <ApiKeyErrorBanner
+        <ErrorBanner
             failures={failures}
             id="banner"
         />
     )
 
-describe("ApiKeyErrorBanner", () => {
+describe("ErrorBanner", () => {
     withStrictMocks()
 
     it("renders nothing when there are no failures", () => {
@@ -99,7 +99,7 @@ describe("ApiKeyErrorBanner", () => {
 describe("errorTitle", () => {
     // Pins the branch the render tests can't reach: a status with no http-status phrase.
     it("falls back to 'Unknown status' when the status has no reason phrase", () => {
-        const failure: ApiKeyFailure = {vendor: "OpenAI", result: {ok: false, status: 0}}
+        const failure: KeyFailure = {vendor: "OpenAI", result: {ok: false, status: 0}}
 
         expect(errorTitle(failure)).toBe("OpenAI — Unknown status (0)")
     })

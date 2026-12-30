@@ -20,12 +20,12 @@ import {FC} from "react"
 
 import {LLMProvider} from "../../../state/Settings"
 import {MUIDialog} from "../../Common/MUIDialog"
-import {ByokInputs} from "./ByokInputs"
-import {ByokStorageTooltip} from "./ByokStorageTooltip"
-import {ByokUnsavedChangesModal} from "./ByokUnsavedChangesModal"
-import {useByokKeyManager} from "./useByokKeyManager"
+import {Inputs} from "./Inputs"
+import {StorageTooltip} from "./StorageTooltip"
+import {UnsavedChangesModal} from "./UnsavedChangesModal"
+import {useKeyManager} from "./useKeyManager"
 
-export interface ByokDialogProps {
+export interface DialogProps {
     /** Base ID for DOM and test references. */
     readonly id: string
     /** Whether the dialog is open. Defaults to true. */
@@ -47,24 +47,26 @@ export interface ByokDialogProps {
  * @param props.supportedProviders Optional filter for supported providers
  * @return BYOK dialog element
  */
-export const ByokDialog: FC<ByokDialogProps> = ({id, isOpen = true, onClose, supportedProviders}) => {
+export const Dialog: FC<DialogProps> = ({id, isOpen = true, onClose, supportedProviders}) => {
     const {
         activeConfigs,
+        apiEndpoints,
         apiKeys,
         handleClose,
         handleDiscard,
+        handleEndpointChange,
         handleKeyResultChange,
         handleSave,
         handleValueChange,
         keyFailures,
         persistKey,
         showUnsavedChangesModal,
-    } = useByokKeyManager({onClose, supportedProviders})
+    } = useKeyManager({onClose, supportedProviders})
 
     return (
         <>
             {showUnsavedChangesModal ? (
-                <ByokUnsavedChangesModal
+                <UnsavedChangesModal
                     id={id}
                     onDiscard={handleDiscard}
                     onSave={handleSave}
@@ -82,15 +84,17 @@ export const ByokDialog: FC<ByokDialogProps> = ({id, isOpen = true, onClose, sup
                 title={
                     <Box sx={{display: "flex", alignItems: "center", gap: 1}}>
                         <Typography variant="h6">API Keys</Typography>
-                        <ByokStorageTooltip />
+                        <StorageTooltip />
                     </Box>
                 }
             >
-                <ByokInputs
+                <Inputs
+                    apiEndpoints={apiEndpoints}
                     apiKeys={apiKeys}
                     configs={activeConfigs}
                     id={id}
                     keyFailures={keyFailures}
+                    onEndpointChange={handleEndpointChange}
                     onKeyResultChange={handleKeyResultChange}
                     onPersistKey={persistKey}
                     onValueChange={handleValueChange}
