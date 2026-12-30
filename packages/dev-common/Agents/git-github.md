@@ -1,5 +1,7 @@
 # Git & Pull Requests
 
+- Keep PR descriptions short and high level, targeting release notes and non-technical users unless the PR itself
+  is purely technical.
 - Before pushing, run the project's full check script and make sure it passes.
 - Open PRs as drafts.
 - Keep commit messages short and in plain text.
@@ -7,8 +9,4 @@
 - End PR descriptions on the last line of text, with no trailing blank lines.
 - Don't hard-wrap PR descriptions, comments, and issues. GitHub renders each newline as a line break, so text
   wrapped at a fixed width shows up as short, ragged lines.
-- In PRs, comments, and issues, state only what you verified.
-- Confirm how something works by reading the code, workflow, or script, or by running it. A README, doc, or PR
-  description is not proof.
-- If a README or other doc is out of sync with the code (for example, it names a function that no longer exists),
-  point it out and offer to update it.
+- Leave git status --ignored as clean as you found it.
