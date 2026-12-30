@@ -10,7 +10,8 @@
 - Fix errors from linting, type-checking, or a scanning tool at the root cause. Resort to disabling them with
   directives like `eslint-disable`, `@ts-ignore`, `@ts-expect-error` or `prettier-ignore` only when there is no
   better option.
-- Keep all code comments brief, written in Standard Technical English. Say what the code does, not what it replaced.
+- Keep all code comments brief, written in Simplified Technical English (ASD-STE100). Say what the code does, not
+  what it replaced.
 - Delete code your change leaves unused.
 - Ask before changing user-facing copy.
 - Fix dependency issues at the source: bump the direct dependency where it's declared (a workspace `package.json`, or
