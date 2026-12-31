@@ -85,7 +85,10 @@ export const PublishButton: FC<PublishButtonProps> = ({displayName, hocon, id, n
     const handlePublish = async (publishTarget: PublishTarget, refreshTheme: boolean, publishName: string) => {
         setIsPanelOpen(true)
         try {
-            showPublishResult(networkName, await publish(network, hocon, publishTarget, refreshTheme, publishName))
+            showPublishResult(
+                networkName,
+                await publish(network, displayName, hocon, publishTarget, refreshTheme, publishName)
+            )
         } finally {
             setIsPanelOpen(false)
         }
