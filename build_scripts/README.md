@@ -30,7 +30,7 @@ trigger:
 | ------------------ | --------------------- | ------------- |
 | Push to any branch | Test                  | —             |
 | Push to `main`     | Test → Build → Deploy | `dev`         |
-| GitHub Release     | Test → Build → Deploy | `staging`     |
+| Release `web@*`    | Test → Build → Deploy | `staging`     |
 
 1. **Test** (`.github/workflows/test.yml`) — ESLint, ShellCheck, Prettier,
    knip, hadolint, Docker build check, TypeScript compilation, and Vitest unit
@@ -43,27 +43,31 @@ trigger:
    `cognizant-ai-lab/neuro-san-deploy`, which updates the UI image tag in the
    target environment.
 
-### npm Package Publishing
+### Releasing
 
-The **Publish UI Common** workflow (`.github/workflows/publish.yml`) publishes
-`@cognizant-ai-lab/ui-common` to the public npm registry:
+Each releasable package has its own version and its own GitHub Release tag,
+`<package>@<version>`: `dev-common@1.0.0`, `ui-common@1.16.0` or `web@1.16.0`.
 
-| Trigger                            | Version format            | dist-tag      |
-| ---------------------------------- | ------------------------- | ------------- |
-| Push to `main` (ui-common changes) | `<base>-main.<sha>.<run>` | `main`        |
-| GitHub Release                     | `<release-tag>`           | `latest`      |
-| Manual dispatch                    | `<base>-pr.<sha>.<run>`   | user-selected |
+1. On GitHub, draft a new release with a tag such as `dev-common@1.0.1`, pointing at `main`.
+2. Click "Generate release notes", then publish the release.
+3. CI does the rest:
+    - `dev-common` and `ui-common`: the **Publish npm Packages** workflow
+      (`.github/workflows/publish.yml`) publishes the package to npm. A release
+      marked as a prerelease goes to the `next` dist-tag; others go to `latest`.
+    - `web`: the Orchestrator builds the image and deploys it to `staging`.
+    - Then `.github/workflows/bump-version.yml` commits the new version to the
+      package's `package.json` on `main`.
 
 ## Scripts
 
-| Script                       | Purpose                                                                                                    |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `determine_version.sh`       | Computes the image version, deploy environment, and build/deploy flags from the GitHub event type and ref. |
-| `compute_publish_version.sh` | Computes the npm package version and dist-tag for `@cognizant-ai-lab/ui-common` publishing.                |
-| `set_package_version.sh`     | Writes a version string into a `package.json` file (used before `npm publish`).                            |
-| `run_eslint.sh`              | Runs ESLint with a zero-warning threshold.                                                                 |
-| `run_shellcheck.sh`          | Runs ShellCheck on all `.sh` files in the repo (excluding `node_modules`).                                 |
-| `CommitCheck.sh`             | Local pre-commit quality checks (tsc, knip, prettier, eslint, vitest).                                     |
+| Script                   | Purpose                                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `determine_version.sh`   | Computes the image version, deploy environment, and build/deploy flags from the GitHub event type and ref. |
+| `parse_release_tag.sh`   | Maps a `<package>@<version>` release tag to its workspace directory, package name and version.             |
+| `set_package_version.sh` | Writes a version string into a `package.json` file (used before `npm publish` and after a release).        |
+| `run_eslint.sh`          | Runs ESLint with a zero-warning threshold.                                                                 |
+| `run_shellcheck.sh`      | Runs ShellCheck on all `.sh` files in the repo (excluding `node_modules`).                                 |
+| `CommitCheck.sh`         | Local pre-commit quality checks (tsc, knip, prettier, eslint, vitest).                                     |
 
 ## Local Quality Checks
 

@@ -25,7 +25,8 @@
 # Arguments:
 #   event_name: The GitHub event name (e.g., "release", "push", "pull_request")
 #   ref: The GitHub ref (e.g., "refs/heads/main", "refs/heads/feature-branch", "refs/pull/123/merge")
-#   tag_name: (Optional) The release tag name (required if event_name is "release")
+#   tag_name: (Optional) The release tag name (required if event_name is "release").
+#             Only web@<version> tags build and deploy the app; other release tags do neither.
 #   sha: (Optional) The Git SHA (required for non-release events)
 #
 # Output: Sets GitHub Actions output variables:
@@ -55,19 +56,23 @@ fi
 
 # Determine version and deployment settings based on event type
 if [[ "$EVENT_NAME" == "release" ]]; then
-    # GitHub release: Deploy to staging with the release tag
+    # GitHub release: web@<version> deploys to staging; library releases do not build the app
     if [[ -z "$TAG_NAME" ]]; then
         echo "Error: tag_name is required for release events" >&2
         exit 1
     fi
-    
-    # Strip leading "v" prefix (e.g. "v1.3.4" → "1.3.4") so
-    # package.json and ECR tags get a clean semver string.
-    VERSION="${TAG_NAME#v}"
+
+    # Strip the package prefix (e.g. "web@1.3.4" → "1.3.4") so ECR tags get a clean semver string.
+    VERSION="${TAG_NAME##*@}"
     DEPLOY_ENV="staging"
-    SHOULD_BUILD="true"
-    SHOULD_DEPLOY="true"
-    
+    if [[ "$TAG_NAME" == web@* ]]; then
+        SHOULD_BUILD="true"
+        SHOULD_DEPLOY="true"
+    else
+        SHOULD_BUILD="false"
+        SHOULD_DEPLOY="false"
+    fi
+
 elif [[ "$EVENT_NAME" == "push" && "$REF" == "refs/heads/main" ]]; then
     # Push to main: Deploy to dev with short SHA
     if [[ -z "$SHA" ]]; then
