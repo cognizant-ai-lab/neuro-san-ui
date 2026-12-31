@@ -48,6 +48,7 @@ const ActionIconButton = styled(IconButton)(({theme}) => ({
 
 //#region Types and Interfaces
 export interface AgentNetworkNodeProps extends TreeItemProps {
+    readonly isEditingNetwork?: boolean
     readonly onDeleteNetwork?: (network: string, isExpired: boolean) => void
     readonly onEditNetwork?: (network: string) => void
 }
@@ -99,6 +100,7 @@ const isTemporaryNetworkExpired = (expirationDate: Date): boolean => {
 export const AgentNetworkTreeItem: FC<AgentNetworkNodeProps> = ({
     children,
     disabled,
+    isEditingNetwork,
     itemId,
     label,
     onDeleteNetwork,
@@ -296,14 +298,20 @@ export const AgentNetworkTreeItem: FC<AgentNetworkNodeProps> = ({
                                         </span>
                                     </Tooltip>
                                 )}
-                                <Tooltip title={EDIT_NETWORK_LABEL}>
+                                <Tooltip
+                                    title={
+                                        isEditingNetwork
+                                            ? "Finish editing the current network first"
+                                            : EDIT_NETWORK_LABEL
+                                    }
+                                >
                                     <span>
                                         <ActionIconButton
                                             onClick={(e) => {
                                                 e.stopPropagation()
                                                 onEditNetwork?.(itemId)
                                             }}
-                                            disabled={isExpired}
+                                            disabled={isExpired || isEditingNetwork}
                                             aria-label={EDIT_NETWORK_LABEL}
                                             size="small"
                                         >

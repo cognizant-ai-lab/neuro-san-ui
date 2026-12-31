@@ -14,6 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
+import {createTheme, ThemeProvider} from "@mui/material/styles"
 import {render, screen} from "@testing-library/react"
 import {userEvent} from "@testing-library/user-event"
 import {ComponentProps} from "react"
@@ -47,20 +48,22 @@ vi.mock("../../../../components/MultiAgentAccelerator/Publish/PublishButton", ()
     ),
 }))
 
-const renderHud = (overrides: Partial<NetworkHudProps> = {}) =>
+const renderHud = (overrides: Partial<NetworkHudProps> = {}, mode: "light" | "dark" = "light") =>
     render(
-        <NetworkHud
-            agentCount={1}
-            centerOffset={0}
-            id="hud"
-            isEditingNetwork={false}
-            isPublishingAvailable={false}
-            networkDisplayName="Math Guy"
-            onEditNetwork={vi.fn()}
-            status="idle"
-            top={90}
-            {...overrides}
-        />
+        <ThemeProvider theme={createTheme({palette: {mode}})}>
+            <NetworkHud
+                agentCount={1}
+                centerOffset={0}
+                id="hud"
+                isEditingNetwork={false}
+                isPublishingAvailable={false}
+                networkDisplayName="Math Guy"
+                onEditNetwork={vi.fn()}
+                status="idle"
+                top={90}
+                {...overrides}
+            />
+        </ThemeProvider>
     )
 
 describe("NetworkHud", () => {
@@ -112,6 +115,19 @@ describe("NetworkHud", () => {
         renderHud({tempNetwork: PUBLISHABLE_NETWORK, ...overrides})
 
         expect(screen.queryByRole("button", {name: "Edit"})).not.toBeInTheDocument()
+    })
+
+    it.each(["light", "dark"] as const)("visibly indicates an active network editing session in %s mode", (mode) => {
+        renderHud({isEditingNetwork: true, tempNetwork: PUBLISHABLE_NETWORK}, mode)
+
+        expect(screen.getByText("Editing")).toBeVisible()
+        expect(screen.queryByRole("button", {name: "Edit"})).not.toBeInTheDocument()
+    })
+
+    it("does not indicate editing when no temporary network is displayed", () => {
+        renderHud({isEditingNetwork: true})
+
+        expect(screen.queryByText("Editing")).not.toBeInTheDocument()
     })
 
     it.each([

@@ -649,6 +649,31 @@ describe("SideBar", () => {
         expect(onEditNetworkMock).toHaveBeenCalledWith(TEMPORARY_NETWORK.agentInfo.agent_name)
     })
 
+    it("Disables the sidebar edit actions until edit mode ends", async () => {
+        const onEditNetworkMock = vi.fn()
+        const {props, rerender} = renderSidebarComponent({
+            temporaryNetworks: [TEMPORARY_NETWORK],
+            newlyAddedTemporaryNetworks: new Set([TEMPORARY_NETWORK.agentInfo.agent_name]),
+            onEditNetwork: onEditNetworkMock,
+            isEditingNetwork: true,
+        })
+        await screen.findByText(cleanUpAgentName(TEMPORARY_NETWORK_NAME))
+
+        const editButton = screen.getByRole("button", {name: EDIT_NETWORK_LABEL})
+        expect(editButton).toBeDisabled()
+        expect(onEditNetworkMock).not.toHaveBeenCalled()
+
+        rerender(
+            <Sidebar
+                {...props}
+                isEditingNetwork={false}
+            />
+        )
+        expect(screen.getByRole("button", {name: EDIT_NETWORK_LABEL})).toBeEnabled()
+        await user.click(screen.getByRole("button", {name: EDIT_NETWORK_LABEL}))
+        expect(onEditNetworkMock).toHaveBeenCalledExactlyOnceWith(TEMPORARY_NETWORK.agentInfo.agent_name)
+    })
+
     it("Should handle invalid items in select handler", async () => {
         renderSidebarComponent()
 
