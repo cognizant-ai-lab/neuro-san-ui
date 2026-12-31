@@ -20,6 +20,12 @@ This package contains common configurations and scripts used as part of the deve
 linting, formatting, and testing. It is intended to be used as a dependency in other packages to ensure consistency
 across the codebase.
 
+Install it as a dev dependency:
+
+```shell
+yarn add -D @cognizant-ai-lab/dev-common
+```
+
 # Agent instructions
 
 `Agents/` holds coding-agent instructions shared across projects, one file per topic. Import them from a project's

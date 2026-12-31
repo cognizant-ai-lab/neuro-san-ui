@@ -1,0 +1,82 @@
+#    Copyright 2025 Cognizant Technology Solutions Corp, www.cognizant.com.
+#
+#    Licensed under the Apache License, Version 2.0 (the "License");
+#    you may not use this file except in compliance with the License.
+#    You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+#    Unless required by applicable law or agreed to in writing, software
+#    distributed under the License is distributed on an "AS IS" BASIS,
+#    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#    See the License for the specific language governing permissions and
+#    limitations under the License.
+
+# ================================================================================
+# Bump Version Workflow
+# ================================================================================
+# Reusable workflow: after a release succeeds, writes the released version into the
+# released package's package.json on main.
+#
+# Called by publish.yml (libraries) and orchestrator.yml (web app).
+# Uses [skip ci] in the commit message so the resulting push does not re-trigger workflows.
+#
+# Releases can run at the same time. The commit-and-push action rebases and retries when
+# main moves, and each release changes a different package.json, so no concurrency group.
+# ================================================================================
+
+name: Bump Version
+
+on:
+    workflow_call:
+        inputs:
+            tag:
+                description: "Release tag of the form <package>@<version>"
+                required: true
+                type: string
+
+permissions:
+    contents: read
+
+jobs:
+    bump-version:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - name: Create GitHub App token
+              id: app-token
+              uses: actions/create-github-app-token@064492a9a1762067169d50c792a7dc02bc3d1254 # v2.0.0
+              with:
+                  app-id: ${{ vars.NEURO_SAN_DEPLOY_APP_ID }}
+                  private-key: ${{ secrets.NEURO_SAN_DEPLOY_APP_PRIVATE_KEY }}
+
+            - name: Checkout main branch
+              uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+              with:
+                  ref: main
+                  token: ${{ steps.app-token.outputs.token }}
+
+            - name: Parse release tag
+              id: tag
+              env:
+                  TAG: ${{ inputs.tag }}
+              run: ./build_scripts/parse_release_tag.sh "$TAG"
+
+            - name: Update package.json to release version
+              run: |
+                  ./build_scripts/set_package_version.sh \
+                    "${{ steps.tag.outputs.dir }}/package.json" \
+                    "${{ steps.tag.outputs.version }}"
+
+            - name: Commit and push if changed
+              # The GitHub App must be a bypass actor on main's PR rule.
+              # build-common 1.0.14
+              uses: cognizant-ai-lab/build-common/actions/commit-and-push@d5f5accbe5758ddb4036205d093b0fa0bab7d21b
+              with:
+                  file_path: ${{ steps.tag.outputs.dir }}/package.json
+                  commit_message: |
+                      Bump ${{ steps.tag.outputs.package }} version to ${{ steps.tag.outputs.version }} [skip ci]
+
+                      CI skipped: version-only change already validated by the release pipeline.
+                  github_token: ${{ steps.app-token.outputs.token }}

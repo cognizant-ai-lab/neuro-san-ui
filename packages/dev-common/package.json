@@ -2,7 +2,13 @@
     "name": "@cognizant-ai-lab/dev-common",
     "description": "Common development configurations and utilities for Cognizant AI Labs UI projects",
     "version": "1.0.0",
+    "license": "Apache-2.0",
     "type": "module",
+    "files": [
+        "Agents",
+        "Configs",
+        "README.md"
+    ],
     "peerDependencies": {
         "@eslint-react/eslint-plugin": "*",
         "@eslint/compat": "*",

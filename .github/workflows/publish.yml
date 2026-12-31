@@ -13,67 +13,48 @@
 #    limitations under the License.
 
 # ================================================================================
-# Publish UI Common Workflow
+# Publish npm Packages Workflow
 # ================================================================================
-# This workflow publishes @cognizant-ai-lab/ui-common to the public npm registry.
+# Publishes a library from this monorepo to the public npm registry.
 #
-# Triggers:
-#   1. Push to main (with path filter): Publishes snapshot for CI/CD integration
-#   2. Release published: Publishes official release version
-#   3. Manual workflow_dispatch: For testing purposes
-#
-# Version and dist-tag by trigger:
-#   - Push to main:    <base>-main.<sha>.<run>  with dist-tag "main"
-#   - Release:         <release-tag>            with dist-tag "latest"
-#   - Manual:          <base>-pr.<sha>.<run>    with user-selected dist-tag
+# Trigger: a GitHub release whose tag is <package>@<version>, where <package> is
+# dev-common or ui-common. Other release tags (such as web@...) are skipped.
+# The full test suite must pass before anything is published.
+# Releases marked as prereleases go to the "next" dist-tag, others to "latest".
 #
 # Authentication:
 #   Uses OIDC trusted publishing - no npm tokens required. Configure the trusted
-#   publisher on npmjs.com with this workflow filename (publish.yml).
+#   publisher for each package on npmjs.com with this workflow filename (publish.yml).
 # ================================================================================
 
-name: Publish UI Common
+name: Publish npm Packages
 
 on:
-    push:
-        branches:
-            - main
-        paths:
-            - "packages/ui-common/**"
     release:
         types: [published]
-    workflow_dispatch:
-        inputs:
-            dist_tag:
-                description: "npm dist-tag for manual publish"
-                type: choice
-                required: false
-                options:
-                    - prerelease
-                    - next
-                    - beta
-                    - rc
-                    - canary
-                    - dev
-                default: prerelease
 
 permissions:
     contents: read
     id-token: write
 
 jobs:
+    # Publish only when the full test suite passes at the release commit
+    test:
+        if: >
+            startsWith(github.event.release.tag_name, 'dev-common@') ||
+            startsWith(github.event.release.tag_name, 'ui-common@')
+        uses: ./.github/workflows/test.yml
+        with:
+            revision: ${{ github.ref }}
+
     publish:
+        needs: [test]
         runs-on: ubuntu-latest
-        outputs:
-            version: ${{ steps.compute.outputs.version }}
-            dist_tag: ${{ steps.compute.outputs.dist_tag }}
-            sha: ${{ steps.compute.outputs.sha }}
-            short_sha: ${{ steps.compute.outputs.short_sha }}
+        env:
+            DIST_TAG: ${{ github.event.release.prerelease && 'next' || 'latest' }}
         steps:
             - name: Checkout repository
               uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-              with:
-                  fetch-depth: 0
 
             - name: Setup Node.js environment
               id: setup-node
@@ -83,41 +64,36 @@ jobs:
                   clean-install: "true"
                   registry-url: https://registry.npmjs.org/
 
-            - name: Generate OpenAPI types
-              run: yarn generate
+            - name: Parse release tag
+              id: tag
+              env:
+                  TAG: ${{ github.event.release.tag_name }}
+              run: ./build_scripts/parse_release_tag.sh "$TAG"
 
-            - name: Compute version and dist-tag
-              id: compute
-              run: |
-                  ./build_scripts/compute_publish_version.sh \
-                    "${{ github.event_name }}" \
-                    "${{ github.sha }}" \
-                    "${{ github.run_number }}" \
-                    "packages/ui-common/package.json" \
-                    "${{ github.event.release.tag_name }}" \
-                    "${{ inputs.dist_tag }}"
+            - name: Set package version
+              run: ./build_scripts/set_package_version.sh "${{ steps.tag.outputs.dir }}/package.json" "${{ steps.tag.outputs.version }}"
 
-            - name: Set ui-common version
-              run: ./build_scripts/set_package_version.sh packages/ui-common/package.json ${{ steps.compute.outputs.version }}
-
-            - name: Build ui-common library
-              run: yarn build:lib
-
-            # Publish using Yarn 4.12.0+ which supports OIDC trusted publishing.
-            # See: https://github.com/yarnpkg/berry/pull/6898
+            # The package's prepack script, if any, builds it.
+            # Yarn 4.12.0+ supports OIDC trusted publishing. See: https://github.com/yarnpkg/berry/pull/6898
             - name: Publish to npm registry
-              run: yarn workspace @cognizant-ai-lab/ui-common npm publish --tag ${{ steps.compute.outputs.dist_tag }} --provenance --access public
+              run: yarn workspace "${{ steps.tag.outputs.name }}" npm publish --tag "$DIST_TAG" --provenance --access public
 
             - name: Summary
               run: |
-                  echo "### UI Common Published" >> $GITHUB_STEP_SUMMARY
-                  echo "" >> $GITHUB_STEP_SUMMARY
-                  echo "**Version:** \`${{ steps.compute.outputs.version }}\`" >> $GITHUB_STEP_SUMMARY
-                  echo "**Dist-tag:** \`${{ steps.compute.outputs.dist_tag }}\`" >> $GITHUB_STEP_SUMMARY
-                  echo "**Trigger:** \`${{ github.event_name }}\`" >> $GITHUB_STEP_SUMMARY
-                  echo "**Commit:** \`${{ steps.compute.outputs.sha }}\`" >> $GITHUB_STEP_SUMMARY
-                  echo "" >> $GITHUB_STEP_SUMMARY
-                  echo "Install with:" >> $GITHUB_STEP_SUMMARY
-                  echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-                  echo "yarn add @cognizant-ai-lab/ui-common@${{ steps.compute.outputs.dist_tag }}" >> $GITHUB_STEP_SUMMARY
-                  echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+                  {
+                      echo "### ${{ steps.tag.outputs.name }} published"
+                      echo ""
+                      echo "**Version:** \`${{ steps.tag.outputs.version }}\`"
+                      echo "**Dist-tag:** \`$DIST_TAG\`"
+                      echo "**Commit:** \`${{ github.sha }}\`"
+                  } >> "$GITHUB_STEP_SUMMARY"
+
+    # Bump the package's version on main after a successful publish
+    bump-version:
+        needs: [publish]
+        permissions:
+            contents: write
+        uses: ./.github/workflows/bump-version.yml
+        with:
+            tag: ${{ github.event.release.tag_name }}
+        secrets: inherit

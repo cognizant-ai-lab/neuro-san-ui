@@ -21,7 +21,8 @@
 # - Push to any branch: Runs tests only (for development feedback)
 # - Push to main branch: Runs test → build → deploy to dev
 # - Pull request to main: Runs tests only; supports fork PRs via workflow approval
-# - GitHub release: Runs test → build → deploy to staging → bump package.json
+# - GitHub release tagged web@<version>: Runs test → build → deploy to staging
+# - Other GitHub releases (libraries): Nothing; see publish.yml
 # ================================================================================
 
 # Note: this is mostly copy-pasta from the same Action in neuro-ui :thumbsdown:
@@ -63,18 +64,20 @@ jobs:
             - name: Determine version and deployment environment
               id: version
               shell: bash
+              env:
+                  TAG_NAME: ${{ github.event.release.tag_name }}
               run: |
                   ./build_scripts/determine_version.sh \
-                    "${{ github.event_name }}" \
-                    "${{ github.ref }}" \
-                    "${{ github.event.release.tag_name }}" \
-                    "${{ github.sha }}"
+                    "$GITHUB_EVENT_NAME" \
+                    "$GITHUB_REF" \
+                    "$TAG_NAME" \
+                    "$GITHUB_SHA"
 
     # Step 1: Run tests on pushes, releases, and fork pull requests
     test:
         if: >
             github.event_name == 'push' ||
-            github.event_name == 'release' ||
+            (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'web@')) ||
             (github.event_name == 'pull_request' &&
              github.event.pull_request.head.repo.full_name != github.repository)
         uses: ./.github/workflows/test.yml
@@ -118,45 +121,13 @@ jobs:
                         "sender": "${{ github.actor }}"
                       }
 
-    # Step 4: Bump package.json version on main after a release
-    # Uses [skip ci] in the commit message so the resulting push does not re-trigger workflows.
+    # Step 4: Bump the web app's package.json version on main after a release
     bump-version:
-        runs-on: ubuntu-latest
-        needs: [setup, deploy]
+        needs: [deploy]
         if: github.event_name == 'release'
         permissions:
             contents: write
-        concurrency:
-            group: bump-version-main
-            cancel-in-progress: false
-        steps:
-            - name: Create GitHub App token
-              id: app-token
-              uses: actions/create-github-app-token@064492a9a1762067169d50c792a7dc02bc3d1254 # v2.0.0
-              with:
-                  app-id: ${{ vars.NEURO_SAN_DEPLOY_APP_ID }}
-                  private-key: ${{ secrets.NEURO_SAN_DEPLOY_APP_PRIVATE_KEY }}
-
-            - name: Checkout main branch
-              uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-              with:
-                  ref: main
-                  token: ${{ steps.app-token.outputs.token }}
-
-            - name: Update package.json to release version
-              run: |
-                  ./build_scripts/set_package_version.sh \
-                    packages/ui-common/package.json \
-                    "${{ needs.setup.outputs.version }}"
-
-            - name: Commit and push if changed
-              # The GitHub App must be a bypass actor on main's PR rule.
-              # build-common 1.0.14
-              uses: cognizant-ai-lab/build-common/actions/commit-and-push@d5f5accbe5758ddb4036205d093b0fa0bab7d21b
-              with:
-                  file_path: packages/ui-common/package.json
-                  commit_message: |
-                      Bump ui-common version to ${{ needs.setup.outputs.version }} [skip ci]
-
-                      CI skipped: version-only change already validated by the release pipeline.
-                  github_token: ${{ steps.app-token.outputs.token }}
+        uses: ./.github/workflows/bump-version.yml
+        with:
+            tag: ${{ github.event.release.tag_name }}
+        secrets: inherit
