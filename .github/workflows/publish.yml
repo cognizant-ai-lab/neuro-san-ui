@@ -19,6 +19,7 @@
 #
 # Trigger: a GitHub release whose tag is <package>@<version>, where <package> is
 # dev-common or ui-common. Other release tags (such as web@...) are skipped.
+# The full test suite must pass before anything is published.
 # Releases marked as prereleases go to the "next" dist-tag, others to "latest".
 #
 # Authentication:
@@ -37,10 +38,17 @@ permissions:
     id-token: write
 
 jobs:
-    publish:
+    # Publish only when the full test suite passes at the release commit
+    test:
         if: >
             startsWith(github.event.release.tag_name, 'dev-common@') ||
             startsWith(github.event.release.tag_name, 'ui-common@')
+        uses: ./.github/workflows/test.yml
+        with:
+            revision: ${{ github.ref }}
+
+    publish:
+        needs: [test]
         runs-on: ubuntu-latest
         env:
             DIST_TAG: ${{ github.event.release.prerelease && 'next' || 'latest' }}

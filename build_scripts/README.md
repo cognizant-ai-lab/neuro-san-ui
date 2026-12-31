@@ -52,9 +52,11 @@ Each releasable package has its own version and its own GitHub Release tag,
 2. Click "Generate release notes", then publish the release.
 3. CI does the rest:
     - `dev-common` and `ui-common`: the **Publish npm Packages** workflow
-      (`.github/workflows/publish.yml`) publishes the package to npm. A release
+      (`.github/workflows/publish.yml`) runs the tests, then publishes the package
+      to npm. A release
       marked as a prerelease goes to the `next` dist-tag; others go to `latest`.
-    - `web`: the Orchestrator builds the image and deploys it to `staging`.
+    - `web`: the Orchestrator runs the tests, builds the image and deploys it to
+      `staging`.
     - Then `.github/workflows/bump-version.yml` commits the new version to the
       package's `package.json` on `main`.
 
