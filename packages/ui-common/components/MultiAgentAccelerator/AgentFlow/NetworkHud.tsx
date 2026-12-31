@@ -18,6 +18,7 @@ import EditIcon from "@mui/icons-material/Edit"
 import HubOutlinedIcon from "@mui/icons-material/HubOutlined"
 import Box from "@mui/material/Box"
 import Button from "@mui/material/Button"
+import Chip from "@mui/material/Chip"
 import {useTheme} from "@mui/material/styles"
 import Tooltip from "@mui/material/Tooltip"
 import Typography from "@mui/material/Typography"
@@ -264,6 +265,16 @@ export const NetworkHud: FC<NetworkHudProps> = ({
                     {STATUS_LABELS[hudStatus]}
                 </Box>
             </Box>
+            {isEditingNetwork && tempNetwork && (
+                <Chip
+                    color="primary"
+                    icon={<EditIcon />}
+                    label="Editing"
+                    size="small"
+                    variant="outlined"
+                    sx={{...glassSurface(theme, PILL_RADIUS), borderColor: themeVars.palette.primary.main}}
+                />
+            )}
             {showEditButton && (
                 <Button
                     id={`${id}-enter-edit-mode-btn`}

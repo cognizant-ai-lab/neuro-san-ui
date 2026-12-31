@@ -162,6 +162,7 @@ const ServerStatusTooltip = styled(({className, ...props}: TooltipProps) => (
 export interface SidebarProps {
     readonly id: string
     readonly isAwaitingLlm: boolean
+    readonly isEditingNetwork?: boolean
     readonly networkIconSuggestions?: NetworkIconSuggestions
     readonly networks: readonly AgentInfo[]
     readonly neuroSanServerURL: string
@@ -177,6 +178,7 @@ export interface SidebarProps {
 export const Sidebar: FC<SidebarProps> = ({
     id,
     isAwaitingLlm,
+    isEditingNetwork = false,
     networkIconSuggestions,
     networks,
     neuroSanServerURL,
@@ -412,7 +414,11 @@ export const Sidebar: FC<SidebarProps> = ({
             onSelectedItemsChange={handleSelectedItemsChange}
             selectedItems={selectedItem}
             slotProps={{
-                item: {onDeleteNetwork, onEditNetwork: handleEditNetworkWithSelect} as AgentNetworkNodeProps,
+                item: {
+                    isEditingNetwork,
+                    onDeleteNetwork,
+                    onEditNetwork: handleEditNetworkWithSelect,
+                } as AgentNetworkNodeProps,
             }}
             slots={{item: AgentNetworkTreeItem as RichTreeViewSlots["item"]}}
         />
