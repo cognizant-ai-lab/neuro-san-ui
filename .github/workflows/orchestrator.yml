@@ -64,12 +64,14 @@ jobs:
             - name: Determine version and deployment environment
               id: version
               shell: bash
+              env:
+                  TAG_NAME: ${{ github.event.release.tag_name }}
               run: |
                   ./build_scripts/determine_version.sh \
-                    "${{ github.event_name }}" \
-                    "${{ github.ref }}" \
-                    "${{ github.event.release.tag_name }}" \
-                    "${{ github.sha }}"
+                    "$GITHUB_EVENT_NAME" \
+                    "$GITHUB_REF" \
+                    "$TAG_NAME" \
+                    "$GITHUB_SHA"
 
     # Step 1: Run tests on pushes, releases, and fork pull requests
     test:

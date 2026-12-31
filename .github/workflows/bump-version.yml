@@ -59,7 +59,9 @@ jobs:
 
             - name: Parse release tag
               id: tag
-              run: ./build_scripts/parse_release_tag.sh "${{ inputs.tag }}"
+              env:
+                  TAG: ${{ inputs.tag }}
+              run: ./build_scripts/parse_release_tag.sh "$TAG"
 
             - name: Update package.json to release version
               run: |

@@ -66,7 +66,9 @@ jobs:
 
             - name: Parse release tag
               id: tag
-              run: ./build_scripts/parse_release_tag.sh "${{ github.event.release.tag_name }}"
+              env:
+                  TAG: ${{ github.event.release.tag_name }}
+              run: ./build_scripts/parse_release_tag.sh "$TAG"
 
             - name: Set package version
               run: ./build_scripts/set_package_version.sh "${{ steps.tag.outputs.dir }}/package.json" "${{ steps.tag.outputs.version }}"
