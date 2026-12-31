@@ -19,7 +19,7 @@ import {FC} from "react"
 
 import {KeyValidationFailure} from "../../../controller/llm/Providers"
 import {getApiKey, LLMProvider} from "../../../state/Settings"
-import {ErrorBanner, KeyFailure} from "./ErrorBanner"
+import {KeyFailure} from "./KeyFailure"
 import {KeyInput} from "./KeyInput"
 import {ApiEndpointsMap, ApiKeysMap, PersistKey, ProviderItem} from "./useKeyManager"
 
@@ -32,7 +32,7 @@ export interface InputsProps {
     readonly configs: readonly ProviderItem[]
     /** Base ID for DOM and testing references. */
     readonly id: string
-    /** Current test failures to display in error banner. */
+    /** Current test failures to display in their provider rows. */
     readonly keyFailures: readonly KeyFailure[]
     /** Callback when an endpoint URL input value changes. */
     readonly onEndpointChange: (vendor: LLMProvider, value: string) => void
@@ -45,7 +45,7 @@ export interface InputsProps {
 }
 
 /**
- * Presentational component rendering the list of BYOK API key inputs and error banner.
+ * Presentational component rendering the list of BYOK API key inputs.
  *
  * @param props Component properties
  * @param props.apiEndpoints Persisted endpoint URLs
@@ -57,7 +57,7 @@ export interface InputsProps {
  * @param props.onKeyResultChange Handler when key test result is obtained
  * @param props.onPersistKey Handler to save or clear an API key
  * @param props.onValueChange Handler when key input draft text changes
- * @return Rendered BYOK inputs list with error banner
+ * @return Rendered BYOK inputs list
  */
 export const Inputs: FC<InputsProps> = ({
     apiEndpoints,
@@ -70,19 +70,17 @@ export const Inputs: FC<InputsProps> = ({
     onPersistKey,
     onValueChange,
 }) => (
-    <>
-        <ErrorBanner
-            failures={keyFailures}
-            id={`${id}-api-key-error-banner`}
-        />
-        <Box sx={{display: "flex", flexDirection: "column", alignItems: "center", gap: 1.5, mt: 1, width: "100%"}}>
-            {configs.map(
-                ({checkmark, endpointTooltip, hasEndpoint, idSuffix, logo, onTest, placeholder, tooltip, vendor}) => (
+    <Box sx={{display: "flex", flexDirection: "column", alignItems: "center", gap: 1.5, mt: 1, width: "100%"}}>
+        {configs.map(
+            ({checkmark, endpointTooltip, hasEndpoint, idSuffix, logo, onTest, placeholder, tooltip, vendor}) => {
+                const failure = keyFailures.find((item) => item.vendor === vendor)
+                return (
                     <KeyInput
                         apiKey={getApiKey(apiKeys, vendor)}
                         checkmark={checkmark}
                         endpoint={apiEndpoints[vendor]}
                         endpointTooltip={endpointTooltip}
+                        failure={failure}
                         forgetKey={() => onPersistKey(vendor, "", "", checkmark, 0)}
                         hasEndpoint={hasEndpoint}
                         id={`${id}-${idSuffix}`}
@@ -91,7 +89,7 @@ export const Inputs: FC<InputsProps> = ({
                         onEndpointChange={onEndpointChange}
                         onResultChange={onKeyResultChange}
                         onSaveUnverified={
-                            keyFailures.some((failure) => failure.vendor === vendor && failure.canSaveUnverified)
+                            failure?.canSaveUnverified
                                 ? (key, endpoint) => onPersistKey(vendor, key, endpoint, checkmark, Date.now(), true)
                                 : undefined
                         }
@@ -103,7 +101,7 @@ export const Inputs: FC<InputsProps> = ({
                         vendor={vendor}
                     />
                 )
-            )}
-        </Box>
-    </>
+            }
+        )}
+    </Box>
 )

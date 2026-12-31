@@ -567,7 +567,7 @@ describe("Dialog", () => {
         expect(getApiKey(useSettingsStore.getState().settings.apiKeys, "OpenAI")).toBeFalsy()
     })
 
-    it("displays error banner when key validation fails", async () => {
+    it("displays and associates the key error with the failing field", async () => {
         global.fetch = mockFetch({error: {message: "Invalid API key"}}, false, 401)
 
         render(
@@ -586,8 +586,9 @@ describe("Dialog", () => {
         const testButton = within(apiKeyInput).getByRole("button", {name: "Test"})
         await user.click(testButton)
 
-        expect(screen.getByRole("alert")).toBeInTheDocument()
-        expect(screen.getByText("Invalid API key")).toBeInTheDocument()
+        expect(within(apiKeyInput).getByRole("alert")).toHaveTextContent("Invalid API key")
+        expect(inputBox).toHaveAccessibleDescription(/Invalid API key/u)
+        expect(inputBox).toBeInvalid()
     })
 
     describe("retesting a saved key", () => {
@@ -635,7 +636,7 @@ describe("Dialog", () => {
 
                 await user.click(within(row).getByRole("button", {name: "Test"}))
 
-                expect(await screen.findByText("Key expired")).toBeVisible()
+                expect(await within(row).findByRole("alert")).toHaveTextContent("Key expired")
                 expect(within(row).getByTestId(`retest-${retestCase.rowSuffix}-status-light`)).toHaveAttribute(
                     "data-status",
                     "red"
@@ -670,9 +671,12 @@ describe("Dialog", () => {
         } else {
             await user.click(within(row).getByRole("button", {name: action}))
         }
-        expect(await screen.findByText("Invalid replacement key")).toBeVisible()
-        await user.click(screen.getByRole("button", {name: "Keep editing"}))
-        expect(screen.queryByRole("button", {name: "Save anyway"})).not.toBeInTheDocument()
+        expect(await within(row).findByRole("alert")).toHaveTextContent("Invalid replacement key")
+        expect(input).toHaveAccessibleDescription(/Invalid replacement key/u)
+        await user.click(within(row).getByRole("button", {name: "Keep editing"}))
+        expect(within(row).queryByRole("button", {name: "Save anyway"})).not.toBeInTheDocument()
+        expect(within(row).queryByRole("alert")).not.toBeInTheDocument()
+        expect(input).not.toBeInvalid()
         expect(getApiKey(useSettingsStore.getState().settings.apiKeys, "OpenAI")).toBe("old-key")
         expect(input).toHaveValue("sk-proj-invalid")
         expect(onClose).not.toHaveBeenCalled()
@@ -773,6 +777,58 @@ describe("Dialog", () => {
         expect(input).toHaveValue("sk-proj-second")
     })
 
+    it.each(["key", "URL"] as const)("resets a pending test when the router %s is edited", async (field) => {
+        const requests: ((response: Response) => void)[] = []
+        global.fetch = vi.fn(
+            () =>
+                new Promise<Response>((resolve) => {
+                    requests.push(resolve)
+                })
+        )
+        render(<Dialog id="replace-test" />)
+        const row = screen.getByTestId("replace-test-llm-router-input")
+        const key = within(row).getByPlaceholderText("sk-...")
+        const url = within(row).getByRole("textbox", {name: "Base URL"})
+        const testButton = within(row).getByRole("button", {name: "Test"})
+        const statusLight = within(row).getByTestId("replace-test-llm-router-status-light")
+        await user.click(key)
+        await user.paste(TEST_API_KEY)
+        await user.click(url)
+        await user.paste(ROUTER_ENDPOINT)
+        await user.click(testButton)
+        expect(requests).toHaveLength(1)
+
+        const input = field === "key" ? key : url
+        await user.clear(input)
+        await user.click(input)
+        // Even re-entering the same value invalidates the older test.
+        await user.paste(field === "key" ? TEST_API_KEY : ROUTER_ENDPOINT)
+        expect(statusLight).toHaveAttribute("data-status", "unknown")
+        expect(testButton).toBeEnabled()
+        await user.click(testButton)
+        expect(requests).toHaveLength(2)
+
+        if (field === "key") {
+            await act(async () => {
+                requests[0](Response.json({error: {message: "Stale test rejected"}}, {status: 401}))
+            })
+            expect(testButton).toBeDisabled()
+            expect(statusLight).toHaveAttribute("data-status", "unknown")
+        }
+        await act(async () => {
+            requests[1](Response.json({}))
+        })
+        if (field === "URL") {
+            await act(async () => {
+                requests[0](Response.json({error: {message: "Stale test rejected"}}, {status: 401}))
+            })
+        }
+
+        expect(statusLight).toHaveAttribute("data-status", "green")
+        expect(within(row).queryByRole("alert")).not.toBeInTheDocument()
+        expect(testButton).toBeEnabled()
+    })
+
     it("closes after reusing a pending save without another request", async () => {
         let resolveRequest: (response: Response) => void
         global.fetch = vi.fn(
@@ -849,8 +905,8 @@ describe("Dialog", () => {
                 await user.click(within(row).getByRole("button", {name: action}))
             }
 
-            const saveUnverified = await screen.findByRole("button", {name: "Save anyway"})
-            expect(screen.getByText(/The key could not be verified/u)).toBeVisible()
+            const saveUnverified = await within(row).findByRole("button", {name: "Save anyway"})
+            expect(within(row).getByRole("alert")).toHaveTextContent(/The key could not be verified/u)
             expect(within(row).getByRole("button", {name: "Forget"})).toBeDisabled()
             await user.click(saveUnverified)
             expect(within(row).getByRole("button", {name: "Forget"})).toBeEnabled()
