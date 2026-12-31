@@ -20,6 +20,9 @@
 #
 # Called by publish.yml (libraries) and orchestrator.yml (web app).
 # Uses [skip ci] in the commit message so the resulting push does not re-trigger workflows.
+#
+# Releases can run at the same time. The commit-and-push action rebases and retries when
+# main moves, and each release changes a different package.json, so no concurrency group.
 # ================================================================================
 
 name: Bump Version
@@ -40,9 +43,6 @@ jobs:
         runs-on: ubuntu-latest
         permissions:
             contents: write
-        concurrency:
-            group: bump-version-main
-            cancel-in-progress: false
         steps:
             - name: Create GitHub App token
               id: app-token
